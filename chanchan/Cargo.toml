@@ -1,0 +1,19 @@
+[package]
+name = "chanchan"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+chanchan_derive = { version = "0.1.0", path = "../chanchan_derive" }
+oneshot = { version = "0.2.1", optional = true, features = ["async", "std"] }
+tokio = { version = "1.54.2", optional = true, features = ["sync"] }
+
+[dev-dependencies]
+pollster = "1.0.3"
+tokio = { version = "1.54.2", features = ["sync", "macros", "rt-multi-thread"] }
+
+[features]
+oneshot_crate = ["dep:oneshot", "chanchan_derive/oneshot_enabled"]
+tokio = ["dep:tokio"]
+std = ["chanchan_derive/std_enabled"]
+default = ["oneshot_crate", "tokio", "std"]

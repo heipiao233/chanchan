@@ -1,0 +1,19 @@
+[package]
+name = "chanchan_derive"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+proc-macro = true
+
+[dependencies]
+heck = "0.5.0"
+proc-macro-crate = "3.5.0"
+proc-macro2 = "1.0.107"
+quote = "1.0.47"
+syn = { version = "3.0.10", features = ["full"] }
+synbounds = "0.2.0"
+
+[features]
+oneshot_enabled = []
+std_enabled = []
