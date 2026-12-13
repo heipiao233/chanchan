@@ -106,10 +106,13 @@ fn get_crate_path() -> proc_macro2::TokenStream {
 }
 
 fn parse_delegate(type_name: &Ident, attr: &Attribute) -> Result<ChanchanDelegate, syn::Error> {
-    let metas = attr
-        .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
-        .map(|v| v.into_iter().collect())
-        .unwrap_or(vec![]);
+    let metas: Vec<Meta> = if attr.meta.require_path_only().is_ok() {
+        vec![]
+    } else {
+        attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?
+            .into_iter()
+            .collect()
+    };
     let mut name = format_ident!("{type_name}Delegate");
     let mut mpsc_ty_path = parse_quote!(::std::sync::mpsc::Sender);
     #[cfg(not(feature = "std_enabled"))]
