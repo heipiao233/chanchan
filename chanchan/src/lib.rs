@@ -1,7 +1,7 @@
 //! A crate for simplifying cross-thread calls.
 //! 
 //! Traditionally you need to write all the matches, messages, sends and recvs in MPSC and oneshot to simulate function calling.
-//! But with this crate, all of that are replaced by a proc macro, [chanchan](chanchan_derive::chanchan).
+//! But with this crate, all of that are replaced by a proc macro, [chanchan](chanchan_macro::chanchan).
 //! 
 //! It supports to generate the Message enum, the `process_message` function, and delegates (as many as you want).
 //! Just put `#[chanchan]` on a `impl` block, then put `#[chanchan_msg]` on functions you want to expose.
@@ -22,4 +22,4 @@
 extern crate self as chanchan;
 
 pub mod channels;
-pub use chanchan_derive::chanchan;
+pub use chanchan_macro::chanchan;

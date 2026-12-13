@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-chanchan_derive = { version = "0.1.0", path = "../chanchan_derive" }
+chanchan_macro = { version = "0.1.0", path = "../chanchan_macro" }
 oneshot = { version = "0.2.1", optional = true, features = ["async", "std"] }
 tokio = { version = "1.54.2", optional = true, features = ["sync"] }
 
@@ -13,7 +13,7 @@ pollster = "1.0.3"
 tokio = { version = "1.54.2", features = ["sync", "macros", "rt-multi-thread"] }
 
 [features]
-oneshot_crate = ["dep:oneshot", "chanchan_derive/oneshot_enabled"]
+oneshot_crate = ["dep:oneshot", "chanchan_macro/oneshot_enabled"]
 tokio = ["dep:tokio"]
-std = ["chanchan_derive/std_enabled"]
+std = ["chanchan_macro/std_enabled"]
 default = ["oneshot_crate", "tokio", "std"]

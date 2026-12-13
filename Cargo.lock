@@ -6,14 +6,14 @@ version = 4
 name = "chanchan"
 version = "0.1.0"
 dependencies = [
- "chanchan_derive",
+ "chanchan_macro",
  "oneshot",
  "pollster",
  "tokio",
 ]
 
 [[package]]
-name = "chanchan_derive"
+name = "chanchan_macro"
 version = "0.1.0"
 dependencies = [
  "heck",
