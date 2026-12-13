@@ -17,6 +17,22 @@ struct ChanchanDelegate {
     async_channel: bool,
 }
 
+struct DelegateCtx<'a, 'b> {
+    enum_name: &'a Ident,
+    oneshot_ty_path: &'a Path,
+    bound_ty_generics: &'a TypeGenerics<'b>,
+    crate_path: &'a proc_macro2::TokenStream,
+}
+
+struct MsgInfo<'a> {
+    func: &'a ImplItemFn,
+    return_type: &'a Type,
+    msg_name: &'a Ident,
+    delegate_args: &'a [proc_macro2::TokenStream],
+    send_args: &'a [Ident],
+}
+
+
 impl ChanchanDelegate {
     fn generate(&self, enum_name: &Ident, bound_generics: &Generics) -> proc_macro2::TokenStream {
         let delegate_name = &self.name;
@@ -36,21 +52,14 @@ impl ChanchanDelegate {
         }
     }
 
-    fn add_func(
-        &mut self,
-        func: &ImplItemFn,
-        return_type: &Type,
-        msg_name: &Ident,
-        enum_name: &Ident,
-        oneshot_ty_path: &Path,
-        bound_ty_generics: &TypeGenerics,
-        crate_path: &proc_macro2::TokenStream,
-        delegate_args: &Vec<proc_macro2::TokenStream>,
-        send_args: &Vec<Ident>,
-    ) {
+    fn add_func(&mut self, ctx: &DelegateCtx<'_, '_>, msg: &MsgInfo<'_>) {
+        let DelegateCtx { enum_name, oneshot_ty_path, bound_ty_generics, crate_path } = *ctx;
+        let MsgInfo { func, return_type, msg_name, delegate_args, send_args } = *msg;
+
         let sender_type = &self.mpsc_ty;
         let func_name = &func.sig.ident;
-        let oneshot_type = quote! {#oneshot_ty_path<#return_type>};
+        let oneshot_type = quote! { #oneshot_ty_path<#return_type> };
+
         if self.async_channel {
             let sender_type = quote! {
                 <#sender_type <#enum_name #bound_ty_generics> as #crate_path::channels::AsyncMpscSender::<#enum_name::#bound_ty_generics>>
@@ -61,7 +70,7 @@ impl ChanchanDelegate {
             self.delegate_funcs.push(quote! {
                 pub async fn #func_name (&self, #( #delegate_args ),*) -> ::core::result::Result<#return_type, #sender_type::ErrorAsync> {
                     let (tx, rx) = <#oneshot_type as #crate_path::channels::OneshotSender::<#return_type>>::create();
-                    #sender_type::send_async(&self.channel, #enum_name::#bound_ty_generics::#msg_name(tx, #( #send_args ),*)).await?;
+                    #sender_type::send_async(&self.channel, #enum_name::#msg_name(tx, #( #send_args ),*)).await?;
                     Ok(<#oneshot_type_crate::ReceiverAsync as #crate_path::channels::AsyncOneshotReceiver::<#return_type>>::recv_async(rx).await
                         .expect("chanchan: sender dropped before receiver — did you process the messages?"))
                 }
@@ -76,7 +85,7 @@ impl ChanchanDelegate {
             self.delegate_funcs.push(quote! {
                 pub fn #func_name (&self, #( #delegate_args ),*) -> ::core::result::Result<#return_type, #sender_type::Error> {
                     let (tx, rx) = #oneshot_type::create();
-                    #sender_type::send_sync(&self.channel, #enum_name::#bound_ty_generics::#msg_name(tx, #( #send_args ),*))?;
+                    #sender_type::send_sync(&self.channel, #enum_name::#msg_name(tx, #( #send_args ),*))?;
                     Ok(<#oneshot_type::Receiver as #crate_path::channels::OneshotReceiver::<#return_type>>::recv_sync(rx)
                         .expect("chanchan: sender dropped before receiver — did you process the messages?"))
                 }
@@ -92,10 +101,7 @@ fn get_crate_path() -> proc_macro2::TokenStream {
             let ident = Ident::new(&name, Span::call_site());
             quote!(::#ident)
         }
-        Err(_) => {
-            let fallback = Ident::new("::chanchan", Span::call_site());
-            quote!(#fallback)
-        }
+        Err(_) => quote!(::chanchan),
     }
 }
 
@@ -202,8 +208,9 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
             .to_compile_error()
             .into();
     };
-    let Ok(metas) = Punctuated::<Meta, Token![,]>::parse_terminated.parse(attr.into()) else {
-        return errors.unwrap().into_compile_error().into();
+    let metas = match Punctuated::<Meta, Token![,]>::parse_terminated.parse(attr) {
+        Ok(m) => m,
+        Err(e) => return e.into_compile_error().into(),
     };
     let mut oneshot_ty_path = parse_quote!(::oneshot::Sender);
 
@@ -223,7 +230,6 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
                 {
                     default_oneshot = false;
                 }
-                break;
             }
             _ => {
                 return Error::new_spanned(meta, "Unexpected arg for `chanchan`")
@@ -312,6 +318,14 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
 
     let bound_generics = bound.to_bound_generics();
     let (_, bound_ty_generics, _) = bound_generics.split_for_impl();
+
+    let ctx = DelegateCtx {
+        enum_name: &enum_name,
+        oneshot_ty_path: &oneshot_ty_path,
+        bound_ty_generics: &bound_ty_generics,
+        crate_path: &crate_path,
+    };
+    
     let mut match_arms = vec![];
     let mut asyncness = quote! {};
 
@@ -355,22 +369,20 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
                 #(#enum_args),*
             )
         });
+
+        let msg = MsgInfo {
+            func,
+            return_type: &return_type,
+            msg_name: &msg_name,
+            delegate_args: &delegate_args,
+            send_args: &send_args,
+        };
         for delegate in &mut delegate_types {
-            delegate.add_func(
-                func,
-                &return_type,
-                &msg_name,
-                &enum_name,
-                &oneshot_ty_path,
-                &bound_ty_generics,
-                &crate_path,
-                &delegate_args,
-                &send_args,
-            );
+            delegate.add_func(&ctx, &msg);
         }
 
-        let dot_await = if func.sig.asyncness.is_some() {
-            asyncness = func.sig.asyncness.unwrap().to_token_stream();
+        let dot_await = if let Some(async_) = func.sig.asyncness {
+            asyncness = async_.to_token_stream();
             quote! { .await }
         } else {
             quote! {}
