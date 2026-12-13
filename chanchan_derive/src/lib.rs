@@ -271,6 +271,11 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
         .collect();
 
     if delegate_types.is_empty() {
+        #[cfg(not(feature = "std_enabled"))]
+        return Err(Error::new_spanned(
+            attr,
+            "the `std` feature of chanchan is disabled, thus the default delegate is unavailable",
+        ));
         delegate_types.push(ChanchanDelegate {
             name: format_ident!("{type_name}Delegate"),
             mpsc_ty: parse_quote!(::std::sync::mpsc::Sender),
