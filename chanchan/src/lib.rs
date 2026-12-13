@@ -22,4 +22,82 @@
 extern crate self as chanchan;
 
 pub mod channels;
+/// Generate the messages, delegates and the message process function.
+/// 
+/// This is the main macro of this crate.
+/// 
+/// # Usage
+/// 
+/// ## chanchan
+/// Use it on a `impl` block with no trait implemetation.
+/// 
+/// ### Example
+/// ```
+/// use chanchan::chanchan;
+/// 
+/// struct Counter {
+///     num: usize
+/// }
+/// 
+/// #[chanchan]
+/// impl Counter {
+///     #[chanchan_msg]
+///     fn bump(&mut self) {
+///         self.num += 1;
+///     }
+/// }
+/// ```
+/// 
+/// ### Arguments
+/// - `oneshot`: A type that implements the four traits for `oneshot` in [chanchan::channels]. Default is [oneshot::Sender].
+/// 
+/// ### Examples
+/// ```text
+/// #[chanchan] // This won't work without the feature `oneshot_crate`.
+/// #[chanchan(oneshot=some_crate::oneshot::Sender)] // Implement the four traits for `oneshot` in [chanchan::channels] for this.
+/// ```
+/// 
+/// ### Generates
+/// - public function `chanchan_process_message` in the impl block
+/// - enum `SomethingMessage`, each varient stands for each `chanchan_msg`.
+/// 
+/// # chanchan_delegate
+/// Must be added under `#[chanchan]`
+/// 
+/// ### Arguments
+/// - Name of the delegate. Default is `SomethingDelegate`.
+/// - `async_channel`: Use async channels for communication. A must if the delegate functions are called under async context.
+/// - `mpsc`: A type that implements the four traits for `oneshot` in [chanchan::channels]. Default is [std::sync::mpsc::Sender].
+/// 
+/// ### Examples
+/// ```text
+/// #[chanchan_delegate] // The default one. No `#[chanchan_delegate]` also means a default one. Won't work without the feature `std`.
+/// #[chanchan_delegate(MyCoolNameForDelegate)]
+/// #[chanchan_delegate(MyCoolNameForAsyncDelegate, async_channel = true)] // Won't work cuz the default MPSC and oneshot implementation is not async.
+/// #[chanchan_delegate(MyCoolNameForAsyncDelegate, mpsc = some_crate::mpsc::Sender)] // Implement the two traits for `mpsc` in [chanchan::channels] for this.
+/// #[chanchan_delegate(MyCoolNameForAsyncDelegate, mpsc = some_async_crate::mpsc::Sender, async_channel = true)]
+/// ```
+/// 
+/// ### Generates
+/// - struct `SomethingDelegate` (default name)
+/// - Functions in `SomethingDelegate` are delegate functions, they will send a `SomethingMessage` to the MPSC channel,
+///   and pull the return value (even if it is ())
+/// 
+/// ## chanchan_msg
+/// Add `#[chanchan_msg]` on some functions. No arguments.
+/// 
+/// The function must have self receiver for the first param.
+/// 
+/// ### Example
+/// ```text
+/// #[chanchan_msg]
+/// fn do_sth(&mut self, arg1: usize) -> usize {
+///     let original = self.num;
+///     self.num = arg1;
+///     return original;
+/// }
+/// ```
+/// 
+/// # Errors
+/// If you provide MPSC/oneshot implementation that doesn't the traits in [chanchan::channels] there will be compile error.
 pub use chanchan_macro::chanchan;

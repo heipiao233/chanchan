@@ -1,7 +1,7 @@
 extern crate std;
 use core::{marker::PhantomData, ops::{AddAssign, SubAssign}};
 use tokio::sync::mpsc;
-use chanchan::{channels, chanchan};
+use chanchan::chanchan;
 
 
 #[derive(Clone, Default)]

@@ -1,7 +1,7 @@
 extern crate std;
 use core::{marker::PhantomData, ops::{AddAssign, SubAssign}};
 use std::{sync::mpsc, thread};
-use chanchan::{channels, chanchan};
+use chanchan::chanchan;
 use pollster::FutureExt;
 
 

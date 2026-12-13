@@ -62,7 +62,7 @@ impl ChanchanDelegate {
 
         if self.async_channel {
             let sender_type = quote! {
-                <#sender_type <#enum_name #bound_ty_generics> as #crate_path::channels::AsyncMpscSender::<#enum_name::#bound_ty_generics>>
+                <#sender_type <#enum_name #bound_ty_generics> as #crate_path::channels::AsyncMpscSender::<#enum_name #bound_ty_generics>>
             };
             let oneshot_type_crate = quote! {
                 <#oneshot_type as #crate_path::channels::AsyncOneshotSender::<#return_type>>
@@ -77,7 +77,7 @@ impl ChanchanDelegate {
             });
         } else {
             let sender_type = quote! {
-                <#sender_type <#enum_name #bound_ty_generics> as #crate_path::channels::MpscSender::<#enum_name::#bound_ty_generics>>
+                <#sender_type <#enum_name #bound_ty_generics> as #crate_path::channels::MpscSender::<#enum_name #bound_ty_generics>>
             };
             let oneshot_type = quote! {
                 <#oneshot_type as #crate_path::channels::OneshotSender::<#return_type>>
@@ -95,13 +95,30 @@ impl ChanchanDelegate {
 }
 
 fn get_crate_path() -> proc_macro2::TokenStream {
-    match crate_name("chanchan") {
-        Ok(FoundCrate::Itself) => quote!(crate),
+    const PKG: &str = "chanchan";
+    let pkg_ident = PKG.replace('-', "_");
+
+    let in_doctest = std::env::var_os("UNSTABLE_RUSTDOC_TEST_PATH").is_some();
+    let is_bin = std::env::var_os("CARGO_BIN_NAME").is_some();
+    let cur_crate = std::env::var("CARGO_CRATE_NAME").ok();
+
+    let is_own_lib = !in_doctest
+        && !is_bin
+        && cur_crate.as_deref() == Some(pkg_ident.as_str());
+
+    if is_own_lib {
+        return quote!(crate);
+    }
+
+    match crate_name(PKG) {
         Ok(FoundCrate::Name(name)) => {
-            let ident = Ident::new(&name, Span::call_site());
-            quote!(::#ident)
+            let id = Ident::new(&name, Span::call_site());
+            quote!(::#id)
         }
-        Err(_) => quote!(::chanchan),
+        _ => {
+            let id = Ident::new(&pkg_ident, Span::call_site());
+            quote!(::#id)
+        }
     }
 }
 
@@ -170,34 +187,6 @@ fn parse_delegate(type_name: &Ident, attr: &Attribute) -> Result<ChanchanDelegat
     })
 }
 
-/// Generate the messages, delegates and the message process function.
-/// 
-/// This is the main macro of this crate.
-/// 
-/// # Usage
-/// ```text
-/// #[chanchan] // This won't work without the feature `oneshot_crate`.
-/// #[chanchan(oneshot=some_crate::oneshot::Sender)] // Implement the four traits for `oneshot` in [chanchan::channels] for this.
-/// ```
-/// 
-/// You can add `#[chanchan_delegate]` under it.
-/// ```text
-/// #[chanchan_delegate] // The default one. No `#[chanchan_delegate]` also means a default one. Won't work without the feature `std`.
-/// #[chanchan_delegate(MyCoolNameForDelegate)]
-/// #[chanchan_delegate(MyCoolNameForAsyncDelegate, async_channel = true)] // Won't work cuz the default MPSC and oneshot implementation is not async.
-/// #[chanchan_delegate(MyCoolNameForAsyncDelegate, mpsc = some_crate::mpsc::Sender)] // Implement the two traits for `mpsc` in [chanchan::channels] for this.
-/// #[chanchan_delegate(MyCoolNameForAsyncDelegate, mpsc = some_async_crate::mpsc::Sender, async_channel = true)]
-/// ```
-/// 
-/// Then you add `#[chanchan_msg]` on some functions. The function must have self receiver for the first param.
-/// ```text
-/// #[chanchan_msg]
-/// fn do_sth(&mut self, arg1: usize) -> usize {
-///     let original = self.num;
-///     self.num = arg1;
-///     return original;
-/// }
-/// ```
 #[proc_macro_attribute]
 pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
     let mut errors: Option<Error> = None;
