@@ -53,7 +53,7 @@ pub mod channels;
 /// 
 /// ### Examples
 /// ```text
-/// #[chanchan] // This won't work without the feature `oneshot_crate`.
+/// #[chanchan] // This won't work without the feature `std`.
 /// #[chanchan(oneshot=some_crate::oneshot::Sender)] // Implement the four traits for `oneshot` in [chanchan::channels] for this.
 /// ```
 /// 

@@ -204,11 +204,11 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
         Ok(m) => m,
         Err(e) => return e.into_compile_error().into(),
     };
-    let mut oneshot_ty_path = parse_quote!(::oneshot::Sender);
+    let mut oneshot_ty_path = parse_quote!(#crate_path::channels::std::StdOneshot);
 
-    #[cfg(not(feature = "oneshot_enabled"))]
+    #[cfg(not(feature = "std_enabled"))]
     let mut default_oneshot = true;
-    #[cfg(not(feature = "oneshot_enabled"))]
+    #[cfg(not(feature = "std_enabled"))]
     let meta_span = metas.span();
     for meta in metas {
         match &meta {
@@ -218,7 +218,7 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
                 ..
             }) if path.is_ident("oneshot") => {
                 oneshot_ty_path = oneshot_ty.path.clone();
-                #[cfg(not(feature = "oneshot_enabled"))]
+                #[cfg(not(feature = "std_enabled"))]
                 {
                     default_oneshot = false;
                 }
@@ -230,7 +230,7 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
             }
         }
     }
-    #[cfg(not(feature = "oneshot_enabled"))]
+    #[cfg(not(feature = "std_enabled"))]
     if default_oneshot {
         let e = Error::new(
             meta_span,
@@ -261,10 +261,10 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
 
     if delegate_types.is_empty() {
         #[cfg(not(feature = "std_enabled"))]
-        return Err(Error::new_spanned(
-            attr,
+        return Error::new_spanned(
+            meta_span,
             "the `std` feature of chanchan is disabled, thus the default delegate is unavailable",
-        ));
+        ).to_compile_error().into();
         delegate_types.push(ChanchanDelegate {
             name: format_ident!("{type_name}Delegate"),
             mpsc_ty: parse_quote!(::std::sync::mpsc::Sender),

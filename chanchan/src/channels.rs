@@ -1,7 +1,7 @@
 //! Abstraction over all the channels we use: MPSC's sender, and oneshot's both side.
 //! 
 //! We provide implementation for [std::sync::mpsc] if the feature `std` is on,
-//! [oneshot] if feature `oneshot_crate` and [::tokio::sync::mpsc] [::tokio::sync::oneshot] if `tokio`.
+//! `Arc<OnceLock>` if feature `std` and [::tokio::sync::mpsc] [::tokio::sync::oneshot] if `tokio`.
 //! 
 //! They are self-documented enough, and they are mainly for internal use.
 
@@ -24,15 +24,6 @@ pub trait MpscSender<V> {
 pub trait AsyncMpscSender<V>: MpscSender<V> {
     type ErrorAsync;
     fn send_async(&self, value: V) -> impl Future<Output = Result<(), Self::ErrorAsync>>;
-}
-
-#[cfg(feature = "std")]
-impl <V> MpscSender<V> for std::sync::mpsc::Sender<V> {
-    type Error = std::sync::mpsc::SendError<V>;
-
-    fn send_sync(&self, value: V) -> Result<(), Self::Error> {
-        self.send(value)
-    }
 }
 
 pub trait OneshotSender<V>: Sized {
@@ -64,41 +55,42 @@ pub trait AsyncOneshotReceiver<V>: OneshotReceiver<V> {
     fn recv_async(self) -> impl Future<Output = Result<V, Self::ErrorAsync>>;
 }
 
-#[cfg(feature = "oneshot_crate")]
-mod oneshot_crate {
-    use crate::channels::{AsyncOneshotReceiver, AsyncOneshotSender, OneshotReceiver, OneshotSender};
+#[cfg(feature = "std")]
+pub mod std {
+    use std::sync::{Arc, OnceLock};
 
-    impl <V> OneshotSender<V> for oneshot::Sender<V> {
-        type Error = oneshot::SendError<V>;
-        type Receiver = oneshot::Receiver<V>;
+    use crate::channels::{MpscSender, OneshotReceiver, OneshotSender};
+    
+    pub type StdOneshot<V> = Arc<std::sync::OnceLock<V>>;
+
+    impl <V> MpscSender<V> for std::sync::mpsc::Sender<V> {
+        type Error = std::sync::mpsc::SendError<V>;
+    
+        fn send_sync(&self, value: V) -> Result<(), Self::Error> {
+            self.send(value)
+        }
+    }
+
+    impl <V: Clone> OneshotSender<V> for StdOneshot<V> {
+        type Error = ();
+        type Receiver = Self;
+    
         fn send_sync(self, value: V) -> Result<(), Self::Error> {
-            self.send(value)
+            self.set(value).map_err(|_| ())?;
+            Ok(())
         }
-    
+
         fn create() -> (Self, Self::Receiver) {
-            oneshot::channel()
+            let this = Arc::new(OnceLock::new());
+            (this.clone(), this)
         }
     }
-    
-    impl <V> AsyncOneshotSender<V> for oneshot::Sender<V> {
-        type ErrorAsync = oneshot::SendError<V>;
-        type ReceiverAsync = oneshot::Receiver<V>;
-        async fn send_async(self, value: V) -> Result<(), Self::ErrorAsync> {
-            self.send(value)
-        }
-    }
-    
-    impl <V> OneshotReceiver<V> for oneshot::Receiver<V> {
-        type Error = oneshot::RecvError;
+
+    impl <V: Clone> OneshotReceiver<V> for StdOneshot<V> {
+        type Error = ();
+        
         fn recv_sync(self) -> Result<V, Self::Error> {
-            self.recv()
-        }
-    }
-    
-    impl <V> AsyncOneshotReceiver<V> for oneshot::Receiver<V> {
-        type ErrorAsync =  oneshot::RecvError;
-        async fn recv_async(self) -> Result<V, Self::ErrorAsync> {
-            self.await
+            Ok(self.wait().clone())
         }
     }
 }
