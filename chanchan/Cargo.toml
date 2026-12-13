@@ -14,4 +14,4 @@ tokio = { version = "1.54.2", features = ["sync", "macros", "rt-multi-thread"] }
 [features]
 tokio = ["dep:tokio"]
 std = ["chanchan_macro/std_enabled"]
-default = ["tokio", "std"]
+default = ["std"]

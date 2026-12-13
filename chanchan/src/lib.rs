@@ -32,7 +32,7 @@ pub mod channels;
 /// Use it on a `impl` block with no trait implemetation.
 /// 
 /// ### Example
-/// ```
+/// ```no_run
 /// use chanchan::chanchan;
 /// 
 /// struct Counter {
@@ -42,14 +42,21 @@ pub mod channels;
 /// #[chanchan]
 /// impl Counter {
 ///     #[chanchan_msg]
-///     fn bump(&mut self) {
-///         self.num += 1;
+///     fn bump(&mut self, sub: bool) -> usize {
+///         if sub {
+///             self.num -= 1;
+///         } else {
+///             self.num += 1;
+///         }
+///         return self.num;
 ///     }
 /// }
 /// ```
 /// 
 /// ### Arguments
-/// - `oneshot`: A type that implements the four traits for `oneshot` in [chanchan::channels]. Default is [oneshot::Sender].
+/// - `oneshot`: A type that implements the four traits for `oneshot` in [chanchan::channels]. Default is `Arc<OnceLock>`.
+///              The type must accept exactly one generic type param in the form of `Type<V>`. If it can't, please use a type alias.
+///              For example, see [chanchan::channels::std::StdOneshot]
 /// 
 /// ### Examples
 /// ```text
@@ -87,16 +94,6 @@ pub mod channels;
 /// Add `#[chanchan_msg]` on some functions. No arguments.
 /// 
 /// The function must have self receiver for the first param.
-/// 
-/// ### Example
-/// ```text
-/// #[chanchan_msg]
-/// fn do_sth(&mut self, arg1: usize) -> usize {
-///     let original = self.num;
-///     self.num = arg1;
-///     return original;
-/// }
-/// ```
 /// 
 /// # Errors
 /// If you provide MPSC/oneshot implementation that doesn't the traits in [chanchan::channels] there will be compile error.

@@ -1,7 +1,7 @@
 //! Abstraction over all the channels we use: MPSC's sender, and oneshot's both side.
 //! 
-//! We provide implementation for [std::sync::mpsc] if the feature `std` is on,
-//! `Arc<OnceLock>` if feature `std` and [::tokio::sync::mpsc] [::tokio::sync::oneshot] if `tokio`.
+//! We provide implementation for [std::sync::mpsc](::std::sync::mpsc) if the feature `std` is on,
+//! `Arc<OnceLock>` if feature `std` and [tokio::sync::mpsc](::tokio::sync::mpsc) [tokio::sync::oneshot](::tokio::sync::oneshot) if `tokio`.
 //! 
 //! They are self-documented enough, and they are mainly for internal use.
 
@@ -15,12 +15,11 @@ pub trait MpscSender<V> {
     /// Send a message
     /// 
     /// # Panics
-    /// So always use `async_channel` in asynchronous context.
     /// May panic within an asynchronous execution context, depending on implementation.
+    /// So always use `async_channel` in asynchronous context.
     fn send_sync(&self, value: V) -> Result<(), Self::Error>;
 }
 
-/// A MPSC sender that can send asynchronously.
 pub trait AsyncMpscSender<V>: MpscSender<V> {
     type ErrorAsync;
     fn send_async(&self, value: V) -> impl Future<Output = Result<(), Self::ErrorAsync>>;
@@ -39,6 +38,10 @@ pub trait AsyncOneshotSender<V>: OneshotSender<V, Receiver = Self::ReceiverAsync
     fn send_async(self, value: V) -> impl Future<Output = Result<(), Self::ErrorAsync>>;
 }
 
+/// An oneshot sender that can send synchronously (blocking).
+/// 
+/// # Panics
+/// May panic within an asynchronous execution context, depending on implementation.
 pub trait OneshotReceiver<V> {
     type Error;
 
@@ -60,7 +63,8 @@ pub mod std {
     use std::sync::{Arc, OnceLock};
 
     use crate::channels::{MpscSender, OneshotReceiver, OneshotSender};
-    
+
+    /// A simple version of oneshot channel.
     pub type StdOneshot<V> = Arc<std::sync::OnceLock<V>>;
 
     impl <V> MpscSender<V> for std::sync::mpsc::Sender<V> {
