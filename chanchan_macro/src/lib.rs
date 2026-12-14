@@ -357,7 +357,9 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
             return Ok(());
         }
         if meta.path.is_ident("async_oneshot_sender") {
+            meta.input.parse::<Token![=]>()?;
             async_oneshot_sender = meta.input.parse::<LitBool>()?.value;
+            return Ok(());
         }
         Err(meta.error("unrecognized chanchan"))
     });
