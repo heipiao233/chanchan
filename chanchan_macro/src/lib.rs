@@ -180,10 +180,11 @@ fn chanchan_impl(crate_path: proc_macro2::TokenStream, oneshot_ty_path: Path, as
 
     if delegate_types.is_empty() {
         #[cfg(not(feature = "std_enabled"))]
-        return Error::new_spanned(
-            meta_span,
+        return Err(Error::new(
+            Span::call_site(),
             "the `std` feature of chanchan is disabled, thus the default delegate is unavailable",
-        ).to_compile_error().into();
+        ));
+        #[cfg(feature = "std_enabled")]
         delegate_types.push(ChanchanDelegate::new(&type_name));
     }
 
@@ -345,8 +346,6 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
 
     #[cfg(not(feature = "std_enabled"))]
     let mut default_oneshot = true;
-    #[cfg(not(feature = "std_enabled"))]
-    let meta_span = metas.span();
     let parser = syn::meta::parser(|meta| {
         if meta.path.is_ident("oneshot_sender") {
             meta.input.parse::<Token![=]>()?;
@@ -362,19 +361,14 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
         }
         Err(meta.error("unrecognized chanchan"))
     });
+    parse_macro_input!(attr with parser);
     #[cfg(not(feature = "std_enabled"))]
     if default_oneshot {
-        let e = Error::new(
-            meta_span,
+        return Error::new(
+            Span::call_site(),
             "no `oneshot` implemetation provided, and the `oneshot` feature of chanchan is disabled",
-        );
-        match &mut errors {
-            Some(existing) => existing.combine(e),
-            None => errors = Some(e),
-        }
-        return errors.unwrap().into_compile_error().into();
+        ).into_compile_error().into();
     }
-    parse_macro_input!(attr with parser);
     
     chanchan_impl(crate_path, oneshot_ty_path, async_oneshot_sender, input).unwrap_or_else(|e| e.into_compile_error()).into()
 }
