@@ -110,7 +110,7 @@ impl ChanchanDelegate {
             self.name = ident.clone();
             return Ok(());
         }
-        Err(meta.error(format!("unrecognized chanchan_delegate")))
+        Err(meta.error("unrecognized chanchan_delegate"))
     }
 
     fn new(type_name: &Ident) -> Self {

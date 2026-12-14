@@ -57,8 +57,8 @@ pub mod channels;
 /// 
 /// ### Arguments
 /// - `oneshot_sender`: A type that implements the two traits for `oneshot` in [chanchan::channels]. Default is `Arc<OnceLock>`.
-///                     The type must accept exactly one generic type param in the form of `Type<V>`. If it can't, please use a type alias.
-///                     For example, see [chanchan::channels::std::StdOneshot]
+///   The type must accept exactly one generic type param in the form of `Type<V>`. If it can't, please use a type alias.
+///   For example, see [chanchan::channels::std::StdOneshot]
 /// - `async_oneshot_sender`: Use async for sending the return value. If your oneshot implementation blocks for sending, this is a must. If not so, disable this is recommended.
 /// 
 /// ### Examples
