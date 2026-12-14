@@ -4,9 +4,7 @@ use proc_macro_crate::{FoundCrate, crate_name};
 use proc_macro2::Span;
 use quote::{ToTokens, format_ident, quote};
 use syn::{
-    Attribute, Error, Expr, FnArg, Generics, Ident, ImplItem, ImplItemFn, Lit, LitBool, Meta,
-    MetaNameValue, Path, ReturnType, Token, Type, TypeGenerics, parse::Parser, parse_quote,
-    punctuated::Punctuated, visit::Visit,
+    Error, FnArg, Generics, Ident, ImplItem, ImplItemFn, LitBool, Path, ReturnType, Token, Type, TypeGenerics, meta::ParseNestedMeta, parse_macro_input, parse_quote, visit::Visit,
 };
 use synbounds::BoundGenerics;
 
@@ -14,7 +12,9 @@ struct ChanchanDelegate {
     name: Ident,
     mpsc_ty: Path,
     delegate_funcs: Vec<proc_macro2::TokenStream>,
-    async_channel: bool,
+    async_callee: bool,
+    #[cfg(not(feature = "std_enabled"))]
+    using_default_mpsc: bool
 }
 
 struct DelegateCtx<'a, 'b> {
@@ -60,7 +60,7 @@ impl ChanchanDelegate {
         let func_name = &func.sig.ident;
         let oneshot_type = quote! { #oneshot_ty_path<#return_type> };
 
-        if self.async_channel {
+        if self.async_callee {
             let sender_type = quote! {
                 <#sender_type <#enum_name #bound_ty_generics> as #crate_path::channels::AsyncMpscSender::<#enum_name #bound_ty_generics>>
             };
@@ -90,6 +90,37 @@ impl ChanchanDelegate {
                         .expect("chanchan: sender dropped before receiver — did you process the messages?"))
                 }
             });
+        }
+    }
+
+    fn parse(&mut self, meta: &ParseNestedMeta) -> syn::Result<()> {
+        if meta.path.is_ident("mpsc") {
+            meta.input.parse::<Token![=]>()?;
+            self.mpsc_ty = meta.input.parse()?;
+            #[cfg(not(feature = "std_enabled"))]
+            {
+                self.using_default_mpsc = false;
+            }
+            return Ok(());
+        } else if meta.path.is_ident("async_callee") {
+            meta.input.parse::<Token![=]>()?;
+            self.async_callee = meta.input.parse::<LitBool>()?.value;
+            return Ok(());
+        } else if let Ok(ident) = meta.path.require_ident() {
+            self.name = ident.clone();
+            return Ok(());
+        }
+        Err(meta.error(format!("unrecognized chanchan_delegate")))
+    }
+
+    fn new(type_name: &Ident) -> Self {
+        ChanchanDelegate {
+            name: format_ident!("{type_name}Delegate"),
+            mpsc_ty: parse_quote!(::std::sync::mpsc::Sender),
+            delegate_funcs: vec![],
+            async_callee: false,
+            #[cfg(not(feature = "std_enabled"))]
+            using_default_mpsc: true
         }
     }
 }
@@ -122,142 +153,30 @@ fn get_crate_path() -> proc_macro2::TokenStream {
     }
 }
 
-fn parse_delegate(type_name: &Ident, attr: &Attribute) -> Result<ChanchanDelegate, syn::Error> {
-    let metas: Vec<Meta> = if attr.meta.require_path_only().is_ok() {
-        vec![]
-    } else {
-        attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?
-            .into_iter()
-            .collect()
-    };
-    let mut name = format_ident!("{type_name}Delegate");
-    let mut mpsc_ty_path = parse_quote!(::std::sync::mpsc::Sender);
-    #[cfg(not(feature = "std_enabled"))]
-    let mut default_mpsc = true;
-    let mut async_channel = false;
-    for meta in metas {
-        match &meta {
-            Meta::Path(path) if let Ok(ident) = path.require_ident() => {
-                name = ident.clone();
-            }
-            Meta::NameValue(MetaNameValue {
-                value: Expr::Path(mpsc_ty),
-                path,
-                ..
-            }) if path.is_ident("mpsc") => {
-                mpsc_ty_path = mpsc_ty.path.clone();
-                #[cfg(not(feature = "std_enabled"))]
-                {
-                    default_mpsc = false;
-                }
-            }
-            Meta::NameValue(MetaNameValue {
-                value:
-                    Expr::Lit(syn::ExprLit {
-                        lit: Lit::Bool(LitBool { value, .. }),
-                        ..
-                    }),
-                path,
-                ..
-            }) if path.is_ident("async_channel") => {
-                async_channel = *value;
-            }
-            _ => {
-                return Err(Error::new_spanned(
-                    attr,
-                    "Unexpected arg for `chanchan_delegate`",
-                ));
-            }
-        }
-    }
-
-    #[cfg(not(feature = "std_enabled"))]
-    if default_mpsc {
-        return Err(Error::new_spanned(
-            attr,
-            "no `mpsc` implemetation provided, and the `std` feature of chanchan is disabled",
-        ));
-    }
-
-    Ok(ChanchanDelegate {
-        name,
-        mpsc_ty: mpsc_ty_path,
-        delegate_funcs: vec![],
-        async_channel,
-    })
-}
-
-#[proc_macro_attribute]
-pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
-    let mut errors: Option<Error> = None;
-    let crate_path = get_crate_path();
-    let mut input = syn::parse_macro_input!(item as syn::ItemImpl);
+fn chanchan_impl(crate_path: proc_macro2::TokenStream, oneshot_ty_path: Path, async_oneshot_sender: bool, mut input: syn::ItemImpl) -> syn::Result<proc_macro2::TokenStream> {
     let Some(type_name) = (match &*input.self_ty {
         Type::Path(type_path) => type_path.path.segments.last().map(|s| s.ident.clone()),
         _ => None,
     }) else {
-        return Error::new_spanned(input.self_ty, "chanchan can't handle this type name")
-            .to_compile_error()
-            .into();
+        return Err(Error::new_spanned(input.self_ty, "chanchan can't handle this type name"));
     };
-    let metas = match Punctuated::<Meta, Token![,]>::parse_terminated.parse(attr) {
-        Ok(m) => m,
-        Err(e) => return e.into_compile_error().into(),
-    };
-    let mut oneshot_ty_path = parse_quote!(#crate_path::channels::std::StdOneshot);
-
-    #[cfg(not(feature = "std_enabled"))]
-    let mut default_oneshot = true;
-    #[cfg(not(feature = "std_enabled"))]
-    let meta_span = metas.span();
-    for meta in metas {
-        match &meta {
-            Meta::NameValue(MetaNameValue {
-                value: Expr::Path(oneshot_ty),
-                path,
-                ..
-            }) if path.is_ident("oneshot") => {
-                oneshot_ty_path = oneshot_ty.path.clone();
-                #[cfg(not(feature = "std_enabled"))]
-                {
-                    default_oneshot = false;
-                }
-            }
-            _ => {
-                return Error::new_spanned(meta, "Unexpected arg for `chanchan`")
-                    .into_compile_error()
-                    .into();
-            }
-        }
-    }
-    #[cfg(not(feature = "std_enabled"))]
-    if default_oneshot {
-        let e = Error::new(
-            meta_span,
-            "no `oneshot` implemetation provided, and the `oneshot` feature of chanchan is disabled",
-        );
-        match &mut errors {
-            Some(existing) => existing.combine(e),
-            None => errors = Some(e),
-        }
-        return errors.unwrap().into_compile_error().into();
-    }
     let mut delegate_types: Vec<_> = input
         .attrs
         .iter()
         .filter(|attr| attr.meta.path().is_ident("chanchan_delegate"))
-        .map(|attr| parse_delegate(&type_name, attr))
-        .filter_map(|attr| match attr {
-            Ok(attr) => Some(attr),
-            Err(e) => {
-                match &mut errors {
-                    Some(existing) => existing.combine(e),
-                    None => errors = Some(e),
-                }
-                None
+        .map(|attr| {
+            let mut delegate = ChanchanDelegate::new(&type_name);
+            attr.parse_nested_meta(|meta| delegate.parse(&meta))?;
+            #[cfg(not(feature = "std_enabled"))]
+            if delegate.using_default_mpsc {
+                return Err(Error::new_spanned(
+                    attr,
+                    "no `mpsc` implemetation provided, and the `std` feature of chanchan is disabled",
+                ));
             }
+            Ok::<_, syn::Error>(delegate)
         })
-        .collect();
+        .collect::<Result<_, _>>()?;
 
     if delegate_types.is_empty() {
         #[cfg(not(feature = "std_enabled"))]
@@ -265,12 +184,7 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
             meta_span,
             "the `std` feature of chanchan is disabled, thus the default delegate is unavailable",
         ).to_compile_error().into();
-        delegate_types.push(ChanchanDelegate {
-            name: format_ident!("{type_name}Delegate"),
-            mpsc_ty: parse_quote!(::std::sync::mpsc::Sender),
-            delegate_funcs: vec![],
-            async_channel: false,
-        });
+        delegate_types.push(ChanchanDelegate::new(&type_name));
     }
 
     input
@@ -280,7 +194,7 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
     let mut variants = vec![];
     let mut bound = BoundGenerics::new(&input.generics);
     let mut msg_functions = vec![];
-    'items: for item in &mut input.items {
+    for item in &mut input.items {
         let ImplItem::Fn(func) = item else {
             continue;
         };
@@ -288,23 +202,13 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
         for attr in &func.attrs {
             if attr.path().is_ident("chanchan_msg") {
                 if attr.meta.require_path_only().is_err() {
-                    let e = Error::new_spanned(attr, "chanchan_msg doesn't take any arguments");
-                    match &mut errors {
-                        Some(existing) => existing.combine(e),
-                        None => errors = Some(e),
-                    }
-                    continue;
+                    return Err(Error::new_spanned(attr, "chanchan_msg doesn't take any arguments"));
                 }
                 if let Some(FnArg::Typed(_)) | None = func.sig.inputs.first() {
-                    let e = Error::new_spanned(
+                    return Err(Error::new_spanned(
                         &func.sig.inputs,
                         "chanchan_msg needs something like self to be the first arg.",
-                    );
-                    match &mut errors {
-                        Some(existing) => existing.combine(e),
-                        None => errors = Some(e),
-                    }
-                    continue 'items;
+                    ));
                 }
                 bound.visit_impl_item_fn(func);
                 msg_functions.push(func);
@@ -324,7 +228,11 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
     };
     
     let mut match_arms = vec![];
-    let mut asyncness = quote! {};
+    let mut asyncness = if async_oneshot_sender {
+        quote! { async }
+    } else {
+        quote! {}
+    };
 
     for func in msg_functions {
         func.attrs.retain(|a| !a.path().is_ident("chanchan_msg"));
@@ -386,12 +294,21 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
         };
 
         let oneshot_type = quote! {#oneshot_ty_path<#return_type>};
-        match_arms.push(quote! {
-            #enum_name::#msg_name(chanchan_tx, #( #send_args ),*) => {
-                <#oneshot_type as #crate_path::channels::OneshotSender::<#return_type>>::send_sync(chanchan_tx, self.#func_name(#( #send_args ),*) #dot_await)
-                    .expect("chanchan: receiver dropped before return value sent — this is our bug")
-            }
-        });
+        if async_oneshot_sender {
+            match_arms.push(quote! {
+                #enum_name::#msg_name(chanchan_tx, #( #send_args ),*) => {
+                    <#oneshot_type as #crate_path::channels::AsyncOneshotSender::<#return_type>>::send_async(chanchan_tx, self.#func_name(#( #send_args ),*) #dot_await).await
+                        .expect("chanchan: receiver dropped before return value sent — this is our bug")
+                }
+            });
+        } else {
+            match_arms.push(quote! {
+                #enum_name::#msg_name(chanchan_tx, #( #send_args ),*) => {
+                    <#oneshot_type as #crate_path::channels::OneshotSender::<#return_type>>::send_sync(chanchan_tx, self.#func_name(#( #send_args ),*) #dot_await)
+                        .expect("chanchan: receiver dropped before return value sent — this is our bug")
+                }
+            });
+        }
     }
 
     input.items.push(
@@ -408,11 +325,7 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
         .iter()
         .map(|delegate| delegate.generate(&enum_name, &bound_generics));
 
-    if let Some(e) = errors {
-        return e.into_compile_error().into();
-    }
-
-    quote! {
+    Ok(quote! {
         #input
 
         enum #enum_name #bound_generics {
@@ -420,6 +333,48 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
         }
 
         #(#delegates)*
+    })
+}
+
+#[proc_macro_attribute]
+pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let input = syn::parse_macro_input!(item as syn::ItemImpl);
+    let crate_path = get_crate_path();
+    let mut oneshot_ty_path = parse_quote!(#crate_path::channels::std::StdOneshot);
+    let mut async_oneshot_sender = false;
+
+    #[cfg(not(feature = "std_enabled"))]
+    let mut default_oneshot = true;
+    #[cfg(not(feature = "std_enabled"))]
+    let meta_span = metas.span();
+    let parser = syn::meta::parser(|meta| {
+        if meta.path.is_ident("oneshot_sender") {
+            meta.input.parse::<Token![=]>()?;
+            oneshot_ty_path = meta.input.parse()?;
+            #[cfg(not(feature = "std_enabled"))]
+            {
+                default_oneshot = false;
+            }
+            return Ok(());
+        }
+        if meta.path.is_ident("async_oneshot_sender") {
+            async_oneshot_sender = meta.input.parse::<LitBool>()?.value;
+        }
+        Err(meta.error("unrecognized chanchan"))
+    });
+    #[cfg(not(feature = "std_enabled"))]
+    if default_oneshot {
+        let e = Error::new(
+            meta_span,
+            "no `oneshot` implemetation provided, and the `oneshot` feature of chanchan is disabled",
+        );
+        match &mut errors {
+            Some(existing) => existing.combine(e),
+            None => errors = Some(e),
+        }
+        return errors.unwrap().into_compile_error().into();
     }
-    .into()
+    parse_macro_input!(attr with parser);
+    
+    chanchan_impl(crate_path, oneshot_ty_path, async_oneshot_sender, input).unwrap_or_else(|e| e.into_compile_error()).into()
 }

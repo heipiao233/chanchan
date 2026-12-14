@@ -1,6 +1,6 @@
 //! A crate for simplifying cross-thread calls.
 //! 
-//! Traditionally you need to write all the matches, messages, sends and recvs in MPSC and oneshot to simulate function calling.
+//! Traditionally you need to write all the matches, messages, sends and recvs in mpsc and oneshot to simulate function calling.
 //! But with this crate, all of that are replaced by a proc macro, [chanchan](chanchan_macro::chanchan).
 //! 
 //! It supports to generate the Message enum, the `process_message` function, and delegates (as many as you want).
@@ -9,11 +9,13 @@
 //! 
 //! You can also add one or more #[chanchan_delegate(SomeOtherDelegateName, ...)] under `#[chanchan]`, but this will replace the default one.
 //! 
-//! We don't provide the loop for reading from the message channel, so you can process the errors as you want,
-//! and so you can use it with some environments like `calloop`, where you don't use a loop to process that.
+//! This is different from a framework of Actor model. We don't provide the runtime, and we allow you to use your own channels.
+//! 
+//! We don't even provide the loop for reading from the message channel, so you can process the errors as you want,
+//! and so you can use it with some environments like `calloop`, where you don't use a loop to process messages.
 //! 
 //! # Warning
-//! Always use `async_channel` for `chanchan_delegate` in asynchronous contexts,
+//! Always use `async_callee` for `chanchan_delegate` in asynchronous contexts,
 //! because generated synchronous delegate functions will use something like `blocking_send`/`blocking_recv`,
 //! which may cause panic or stucking the runtime.
 
@@ -54,14 +56,15 @@ pub mod channels;
 /// ```
 /// 
 /// ### Arguments
-/// - `oneshot`: A type that implements the four traits for `oneshot` in [chanchan::channels]. Default is `Arc<OnceLock>`.
-///              The type must accept exactly one generic type param in the form of `Type<V>`. If it can't, please use a type alias.
-///              For example, see [chanchan::channels::std::StdOneshot]
+/// - `oneshot_sender`: A type that implements the two traits for `oneshot` in [chanchan::channels]. Default is `Arc<OnceLock>`.
+///                     The type must accept exactly one generic type param in the form of `Type<V>`. If it can't, please use a type alias.
+///                     For example, see [chanchan::channels::std::StdOneshot]
+/// - `async_oneshot_sender`: Use async for sending the return value. If your oneshot implementation blocks for sending, this is a must. If not so, disable this is recommended.
 /// 
 /// ### Examples
 /// ```text
 /// #[chanchan] // This won't work without the feature `std`.
-/// #[chanchan(oneshot=some_crate::oneshot::Sender)] // Implement the four traits for `oneshot` in [chanchan::channels] for this.
+/// #[chanchan(oneshot_sender=some_crate::oneshot::Sender)] // Implement the four traits for `oneshot` in [chanchan::channels] for this.
 /// ```
 /// 
 /// ### Generates
@@ -73,21 +76,22 @@ pub mod channels;
 /// 
 /// ### Arguments
 /// - Name of the delegate. Default is `SomethingDelegate`.
-/// - `async_channel`: Use async channels for communication. A must if the delegate functions are called under async context.
-/// - `mpsc`: A type that implements the four traits for `oneshot` in [chanchan::channels]. Default is [std::sync::mpsc::Sender].
+/// - `async_callee`: The delegate functions will be called under async context. Enabling this means use async mpsc for messages, so ensure your mpsc is async compatible.
+/// - `mpsc`: A type that implements the traits for `mpsc` in [chanchan::channels]. Default is [std::sync::mpsc::Sender].
 /// 
 /// ### Examples
 /// ```text
 /// #[chanchan_delegate] // The default one. No `#[chanchan_delegate]` also means a default one. Won't work without the feature `std`.
 /// #[chanchan_delegate(MyCoolNameForDelegate)]
-/// #[chanchan_delegate(MyCoolNameForAsyncDelegate, async_channel = true)] // Won't work cuz the default MPSC and oneshot implementation is not async.
+/// #[chanchan_delegate(MyCoolNameForAsyncDelegate, async_callee = true)] // Won't work cuz the default mpsc and oneshot implementation is not async.
 /// #[chanchan_delegate(MyCoolNameForAsyncDelegate, mpsc = some_crate::mpsc::Sender)] // Implement the two traits for `mpsc` in [chanchan::channels] for this.
-/// #[chanchan_delegate(MyCoolNameForAsyncDelegate, mpsc = some_async_crate::mpsc::Sender, async_channel = true)]
+/// #[chanchan_delegate(MyCoolNameForAsyncDelegate, mpsc = some_async_crate::mpsc::Sender, async_callee = true)]
 /// ```
 /// 
 /// ### Generates
+/// If your `impl` is for the type `Something`:
 /// - struct `SomethingDelegate` (default name)
-/// - Functions in `SomethingDelegate` are delegate functions, they will send a `SomethingMessage` to the MPSC channel,
+/// - Functions in `SomethingDelegate` are delegate functions, they will send a `SomethingMessage` to the mpsc,
 ///   and pull the return value (even if it is ())
 /// 
 /// ## chanchan_msg
@@ -96,5 +100,5 @@ pub mod channels;
 /// The function must have self receiver for the first param.
 /// 
 /// # Errors
-/// If you provide MPSC/oneshot implementation that doesn't the traits in [chanchan::channels] there will be compile error.
+/// If you provide mpsc/oneshot implementation that doesn't the needed traits in [chanchan::channels] there will be compile error.
 pub use chanchan_macro::chanchan;

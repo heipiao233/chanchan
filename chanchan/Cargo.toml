@@ -15,3 +15,13 @@ tokio = { version = "1.54.2", features = ["sync", "macros", "rt-multi-thread"] }
 tokio = ["dep:tokio"]
 std = ["chanchan_macro/std_enabled"]
 default = ["std"]
+
+[[example]]
+name = "with_tokio"
+path = "examples/with_tokio.rs"
+required-features = ["tokio"]
+
+[[example]]
+name = "multi_delegate"
+path = "examples/multi_delegate.rs"
+required-features = ["tokio"]

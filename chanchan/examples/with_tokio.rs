@@ -10,8 +10,8 @@ struct Counter<D: AddAssign + SubAssign + Clone + Default, S> {
     s: PhantomData<S>
 }
 
-#[chanchan(oneshot = tokio::sync::oneshot::Sender)]
-#[chanchan_delegate(async_channel = true, mpsc = tokio::sync::mpsc::Sender)]
+#[chanchan(oneshot_sender = tokio::sync::oneshot::Sender)]
+#[chanchan_delegate(async_callee = true, mpsc = tokio::sync::mpsc::Sender)]
 impl <D: AddAssign + SubAssign + Clone + Default, S> Counter<D, S> {
     #[chanchan_msg]
     async fn add(&mut self, val: D) {
