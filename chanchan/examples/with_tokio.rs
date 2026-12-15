@@ -1,19 +1,21 @@
 extern crate std;
-use core::{marker::PhantomData, ops::{AddAssign, SubAssign}};
+use chanchan::chanchan;
+use core::{
+    marker::PhantomData,
+    ops::{AddAssign, SubAssign},
+};
 use std::time::Duration;
 use tokio::{sync::mpsc, time::sleep};
-use chanchan::chanchan;
-
 
 #[derive(Clone, Default)]
 struct Counter<D: AddAssign + SubAssign + Clone + Default, S> {
     pub data: D,
-    s: PhantomData<S>
+    s: PhantomData<S>,
 }
 
 #[chanchan(oneshot_sender = tokio::sync::oneshot::Sender)]
 #[chanchan_delegate(async_callee = true, mpsc = tokio::sync::mpsc::Sender)]
-impl <D: AddAssign + SubAssign + Clone + Default, S> Counter<D, S> {
+impl<D: AddAssign + SubAssign + Clone + Default, S> Counter<D, S> {
     #[chanchan_msg]
     fn add(&mut self, val: D) {
         self.data += val;
@@ -46,5 +48,5 @@ async fn main() {
         counter.chanchan_process_message(message).await;
     }
     send.await.unwrap();
-    println!("{} = {}", (799+325+328)*2, counter.data);
+    println!("{} = {}", (799 + 325 + 328) * 2, counter.data);
 }

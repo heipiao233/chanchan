@@ -4,7 +4,8 @@ use proc_macro_crate::{FoundCrate, crate_name};
 use proc_macro2::Span;
 use quote::{ToTokens, format_ident, quote};
 use syn::{
-    Error, FnArg, Generics, Ident, ImplItem, ImplItemFn, LitBool, Path, ReturnType, Token, Type, TypeGenerics, Visibility, meta::ParseNestedMeta, parse_macro_input, parse_quote, visit::Visit,
+    Error, FnArg, Generics, Ident, ImplItem, ImplItemFn, LitBool, Path, ReturnType, Token, Type,
+    TypeGenerics, Visibility, meta::ParseNestedMeta, parse_macro_input, parse_quote, visit::Visit,
 };
 use synbounds::BoundGenerics;
 
@@ -15,7 +16,7 @@ struct ChanchanDelegate {
     async_callee: bool,
     vis: Visibility,
     #[cfg(not(feature = "std_enabled"))]
-    using_default_mpsc: bool
+    using_default_mpsc: bool,
 }
 
 struct DelegateCtx<'a, 'b> {
@@ -32,7 +33,6 @@ struct MsgInfo<'a> {
     delegate_args: &'a [proc_macro2::TokenStream],
     send_args: &'a [Ident],
 }
-
 
 impl ChanchanDelegate {
     fn generate(&self, enum_name: &Ident, bound_generics: &Generics) -> proc_macro2::TokenStream {
@@ -61,8 +61,19 @@ impl ChanchanDelegate {
     }
 
     fn add_func(&mut self, ctx: &DelegateCtx<'_, '_>, msg: &MsgInfo<'_>) {
-        let DelegateCtx { enum_name, oneshot_ty_path, bound_ty_generics, crate_path } = *ctx;
-        let MsgInfo { func, return_type, msg_name, delegate_args, send_args } = *msg;
+        let DelegateCtx {
+            enum_name,
+            oneshot_ty_path,
+            bound_ty_generics,
+            crate_path,
+        } = *ctx;
+        let MsgInfo {
+            func,
+            return_type,
+            msg_name,
+            delegate_args,
+            send_args,
+        } = *msg;
 
         let sender_type = &self.mpsc_ty;
         let func_name = &func.sig.ident;
@@ -133,7 +144,7 @@ impl ChanchanDelegate {
             async_callee: false,
             vis: parse_quote!(pub),
             #[cfg(not(feature = "std_enabled"))]
-            using_default_mpsc: true
+            using_default_mpsc: true,
         }
     }
 }
@@ -146,9 +157,7 @@ fn get_crate_path() -> proc_macro2::TokenStream {
     let is_bin = std::env::var_os("CARGO_BIN_NAME").is_some();
     let cur_crate = std::env::var("CARGO_CRATE_NAME").ok();
 
-    let is_own_lib = !in_doctest
-        && !is_bin
-        && cur_crate.as_deref() == Some(pkg_ident.as_str());
+    let is_own_lib = !in_doctest && !is_bin && cur_crate.as_deref() == Some(pkg_ident.as_str());
 
     if is_own_lib {
         return quote!(crate);
@@ -166,12 +175,20 @@ fn get_crate_path() -> proc_macro2::TokenStream {
     }
 }
 
-fn chanchan_impl(crate_path: proc_macro2::TokenStream, oneshot_ty_path: Path, async_oneshot_sender: bool, mut input: syn::ItemImpl) -> syn::Result<proc_macro2::TokenStream> {
+fn chanchan_impl(
+    crate_path: proc_macro2::TokenStream,
+    oneshot_ty_path: Path,
+    async_oneshot_sender: bool,
+    mut input: syn::ItemImpl,
+) -> syn::Result<proc_macro2::TokenStream> {
     let Some(type_name) = (match &*input.self_ty {
         Type::Path(type_path) => type_path.path.segments.last().map(|s| s.ident.clone()),
         _ => None,
     }) else {
-        return Err(Error::new_spanned(input.self_ty, "chanchan can't handle this type name"));
+        return Err(Error::new_spanned(
+            input.self_ty,
+            "chanchan can't handle this type name",
+        ));
     };
     let mut delegate_types: Vec<_> = input
         .attrs
@@ -216,7 +233,10 @@ fn chanchan_impl(crate_path: proc_macro2::TokenStream, oneshot_ty_path: Path, as
         for attr in &func.attrs {
             if attr.path().is_ident("chanchan_msg") {
                 if attr.meta.require_path_only().is_err() {
-                    return Err(Error::new_spanned(attr, "chanchan_msg doesn't take any arguments"));
+                    return Err(Error::new_spanned(
+                        attr,
+                        "chanchan_msg doesn't take any arguments",
+                    ));
                 }
                 if let Some(FnArg::Typed(_)) | None = func.sig.inputs.first() {
                     return Err(Error::new_spanned(
@@ -240,7 +260,7 @@ fn chanchan_impl(crate_path: proc_macro2::TokenStream, oneshot_ty_path: Path, as
         bound_ty_generics: &bound_ty_generics,
         crate_path: &crate_path,
     };
-    
+
     let mut match_arms = vec![];
     let mut asyncness = if async_oneshot_sender {
         quote! { async }
@@ -384,6 +404,8 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
             "no `oneshot` implemetation provided, and the `oneshot` feature of chanchan is disabled",
         ).into_compile_error().into();
     }
-    
-    chanchan_impl(crate_path, oneshot_ty_path, async_oneshot_sender, input).unwrap_or_else(|e| e.into_compile_error()).into()
+
+    chanchan_impl(crate_path, oneshot_ty_path, async_oneshot_sender, input)
+        .unwrap_or_else(|e| e.into_compile_error())
+        .into()
 }

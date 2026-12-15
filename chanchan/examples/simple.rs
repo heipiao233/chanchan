@@ -1,11 +1,10 @@
 extern crate std;
-use std::{sync::mpsc, thread};
 use chanchan::chanchan;
-
+use std::{sync::mpsc, thread};
 
 #[derive(Clone, Default)]
 struct Counter {
-    pub data: usize
+    pub data: usize,
 }
 
 #[chanchan]
@@ -14,7 +13,7 @@ impl Counter {
     fn inc(&mut self) {
         self.data += 1;
     }
-    
+
     #[chanchan_msg]
     fn get(&self) -> usize {
         self.data

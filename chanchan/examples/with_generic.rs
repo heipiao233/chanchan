@@ -1,18 +1,20 @@
 extern crate std;
-use core::{marker::PhantomData, ops::{AddAssign, SubAssign}};
-use std::{sync::mpsc, thread};
 use chanchan::chanchan;
+use core::{
+    marker::PhantomData,
+    ops::{AddAssign, SubAssign},
+};
 use pollster::FutureExt;
-
+use std::{sync::mpsc, thread};
 
 #[derive(Clone, Default)]
 struct Counter<D: AddAssign + SubAssign + Clone + Default, S> {
     pub data: D,
-    s: PhantomData<S>
+    s: PhantomData<S>,
 }
 
 #[chanchan]
-impl <D: AddAssign + SubAssign + Clone + Default, S> Counter<D, S> {
+impl<D: AddAssign + SubAssign + Clone + Default, S> Counter<D, S> {
     #[chanchan_msg]
     async fn add(&mut self, val: D) {
         self.data += val;
@@ -43,5 +45,5 @@ fn main() {
         counter.chanchan_process_message(message).block_on();
     }
     send.join().unwrap();
-    println!("{} = {}", (799+325+328)*2, counter.data);
+    println!("{} = {}", (799 + 325 + 328) * 2, counter.data);
 }
