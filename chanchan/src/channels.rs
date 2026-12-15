@@ -7,17 +7,23 @@
 
 pub trait AsyncSafe {}
 
-/// A mpsc sender that can send synchronously (blocking).
+/// A mpsc sender that can send synchronously.
 /// 
-/// # Panics
-/// May panic within an asynchronous execution context, if [AsyncSafe] isn't implemented.
+/// # Blocking and panics
+///
+/// This method may block if the channel is bounded and full.
+/// If called within an asynchronous execution context and the implementation
+/// is not [`AsyncSafe`], it may panic instead.
 pub trait MpscSender<V> {
     type Error;
-    
-    /// Send a message
-    /// 
-    /// # Panics
-    /// May panic within an asynchronous execution context, if [AsyncSafe] isn't implemented.
+
+    /// Send a message.
+    ///
+    /// # Blocking and panics
+    ///
+    /// This method may block if the channel is bounded and full.
+    /// If called within an asynchronous execution context and the implementation
+    /// is not [`AsyncSafe`], it may panic instead.
     /// So always use `async_callee` in asynchronous context.
     fn send_sync(&self, value: V) -> Result<(), Self::Error>;
 }
@@ -35,18 +41,24 @@ impl <T: MpscSender<V> + AsyncSafe, V> AsyncMpscSender<V> for T {
 }
 
 /// An oneshot sender that can send synchronously.
-/// 
-/// # Panics
-/// May panic within an asynchronous execution context, if [AsyncSafe] isn't implemented.
+///
+/// # Blocking and panics
+///
+/// This method may block if the channel is bounded and full.
+/// If called within an asynchronous execution context and the implementation
+/// is not [`AsyncSafe`], it may panic instead.
 pub trait OneshotSender<V>: Sized {
     type Error;
     type Receiver: OneshotReceiver<V>;
     fn create() -> (Self, Self::Receiver);
-    
-    /// An oneshot sender that can send synchronously.
-    /// 
-    /// # Panics
-    /// May panic within an asynchronous execution context, if [AsyncSafe] isn't implemented.
+
+    /// Send a value.
+    ///
+    /// # Blocking and panics
+    ///
+    /// This method may block if the channel is bounded and full.
+    /// If called within an asynchronous execution context and the implementation
+    /// is not [`AsyncSafe`], it may panic instead.
     fn send_sync(self, value: V) -> Result<(), Self::Error>;
 }
 
@@ -65,17 +77,25 @@ where T::Receiver: AsyncOneshotReceiver<V> {
     }
 }
 
-/// An oneshot receiver that can receive synchronously (blocking).
-/// 
-/// # Panics
-/// May panic within an asynchronous execution context, if [AsyncSafe] isn't implemented.
+/// An oneshot receiver that can receive synchronously.
+///
+/// # Blocking and panics
+///
+/// This method may block until a value is available, possibly indefinitely if
+/// the sender is dropped without sending.
+/// If called within an asynchronous execution context and the implementation
+/// is not [`AsyncSafe`], it may panic instead.
 pub trait OneshotReceiver<V> {
     type Error;
 
-    /// Receive a message
-    /// 
-    /// # Panics
-    /// May panic within an asynchronous execution context, if [AsyncSafe] isn't implemented.
+    /// Receive a value.
+    ///
+    /// # Blocking and panics
+    ///
+    /// This method may block until a value is available, possibly indefinitely if
+    /// the sender is dropped without sending.
+    /// If called within an asynchronous execution context and the implementation
+    /// is not [`AsyncSafe`], it may panic instead.
     /// So always use `async_callee` in asynchronous context.
     fn recv_sync(self) -> Result<V, Self::Error>;
 }
@@ -115,6 +135,10 @@ pub mod std {
     impl <V> MpscSender<V> for mpsc::SyncSender<V> {
         type Error = mpsc::SendError<V>;
 
+        /// Send a message
+        /// 
+        /// # Blocking
+        /// Blocks if the channel is full.
         fn send_sync(&self, value: V) -> Result<(), Self::Error> {
             self.send(value)
         }
@@ -135,13 +159,13 @@ pub mod std {
         }
     }
 
-    impl <V: Clone> OneshotReceiver<V> for StdOneshot<V> {
+    impl<V: Clone> OneshotReceiver<V> for StdOneshot<V> {
         type Error = ();
 
         /// Receive a message
         /// 
-        /// # Panics
-        /// Panics within an asynchronous execution context
+        /// # Blocking
+        /// Blocks indefinitely if the sender is dropped without sending a value.
         fn recv_sync(self) -> Result<V, Self::Error> {
             Ok(self.wait().clone())
         }
@@ -157,7 +181,7 @@ mod tokio {
     impl <V> MpscSender<V> for mpsc::Sender<V> {
         type Error = mpsc::error::SendError<V>;
 
-        /// Send a message
+        /// Send a message, blocking the current thread if the channel is full.
         /// 
         /// # Panics
         /// Panics within an asynchronous execution context
@@ -200,8 +224,8 @@ mod tokio {
     impl <V> OneshotReceiver<V> for oneshot::Receiver<V> {
         type Error = oneshot::error::RecvError;
         
-        /// Send a message
-        /// 
+        /// Receive a value, blocking the current thread until it is available.
+        ///
         /// # Panics
         /// Panics within an asynchronous execution context
         fn recv_sync(self) -> Result<V, Self::Error> {
@@ -210,7 +234,7 @@ mod tokio {
     }
     
     impl <V> AsyncOneshotReceiver<V> for oneshot::Receiver<V> {
-        type ErrorAsync =  oneshot::error::RecvError;
+        type ErrorAsync = oneshot::error::RecvError;
 
         async fn recv_async(self) -> Result<V, Self::ErrorAsync> {
             self.await
@@ -240,8 +264,8 @@ mod calloop {
 
         /// Send a message
         /// 
-        /// # Panics
-        /// Panics within an asynchronous execution context
+        /// # Blocking
+        /// May block if the channel is bounded and full.
         fn send_sync(&self, value: V) -> Result<(), Self::Error> {
             self.send(value)
         }
