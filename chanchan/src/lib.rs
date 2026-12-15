@@ -9,7 +9,7 @@
 //! 
 //! You can also add one or more #[chanchan_delegate(SomeOtherDelegateName, ...)] under `#[chanchan]`, but this will replace the default one.
 //! 
-//! This is different from a framework of Actor model. We don't provide the runtime, and we allow you to use your own channels.
+//! This is different from a actor framework. We don't provide the runtime, and we allow you to use your own channels. But you can use it for actor model.
 //! 
 //! We don't even provide the loop for reading from the message channel, so you can process the errors as you want,
 //! and so you can use it with some environments like `calloop`, where you don't use a loop to process messages.
