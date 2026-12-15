@@ -5,6 +5,8 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "No more hell of messages for inter-thread method invocation. And lighter than actor frameworks."
 keywords = ["actor", "channel", "message", "thread", "macro"]
+repository = "https://github.com/heipiao233/chanchan"
+documentation = "https://docs.rs/chanchan"
 
 [dependencies]
 calloop = { version = "0.14.5", optional = true }
