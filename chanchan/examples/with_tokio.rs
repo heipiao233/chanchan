@@ -1,6 +1,7 @@
 extern crate std;
 use core::{marker::PhantomData, ops::{AddAssign, SubAssign}};
-use tokio::sync::mpsc;
+use std::time::Duration;
+use tokio::{sync::mpsc, time::sleep};
 use chanchan::chanchan;
 
 
@@ -14,7 +15,7 @@ struct Counter<D: AddAssign + SubAssign + Clone + Default, S> {
 #[chanchan_delegate(async_callee = true, mpsc = tokio::sync::mpsc::Sender)]
 impl <D: AddAssign + SubAssign + Clone + Default, S> Counter<D, S> {
     #[chanchan_msg]
-    async fn add(&mut self, val: D) {
+    fn add(&mut self, val: D) {
         self.data += val;
     }
 
@@ -25,7 +26,8 @@ impl <D: AddAssign + SubAssign + Clone + Default, S> Counter<D, S> {
     }
 
     #[chanchan_msg]
-    fn dup(&mut self) {
+    async fn sleep_dup(&mut self) {
+        sleep(Duration::from_millis(300)).await;
         self.data += self.data.clone();
     }
 }
@@ -34,13 +36,11 @@ impl <D: AddAssign + SubAssign + Clone + Default, S> Counter<D, S> {
 async fn main() {
     let mut counter = Counter::<usize, String>::default();
     let (tx, mut rx) = mpsc::channel(100);
-    let counter_delegate = CounterDelegate {
-        channel: tx,
-    };
-    let send = tokio::spawn(async move {
+    let send = tokio::spawn(async {
+        let counter_delegate = CounterDelegate::new(tx);
         counter_delegate.add(799).await.unwrap();
         counter_delegate.add2(325, 328).await.unwrap();
-        counter_delegate.dup().await.unwrap();
+        counter_delegate.sleep_dup().await.unwrap();
     });
     while let Some(message) = rx.recv().await {
         counter.chanchan_process_message(message).await;

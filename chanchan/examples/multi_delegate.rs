@@ -1,8 +1,9 @@
 extern crate std;
 use core::{marker::PhantomData, ops::{AddAssign, SubAssign}};
-use std::thread;
+use std::{thread, time::Duration};
 use chanchan::chanchan;
 use pollster::FutureExt;
+use tokio::time::sleep;
 
 
 #[derive(Clone, Default)]
@@ -16,7 +17,7 @@ struct Counter<D: AddAssign + SubAssign + Clone + Default, S> {
 #[chanchan_delegate(CounterDelegateSync, mpsc = tokio::sync::mpsc::Sender)]
 impl <D: AddAssign + SubAssign + Clone + Default, S> Counter<D, S> {
     #[chanchan_msg]
-    async fn add(&mut self, val: D) {
+    fn add(&mut self, val: D) {
         self.data += val;
     }
 
@@ -27,7 +28,8 @@ impl <D: AddAssign + SubAssign + Clone + Default, S> Counter<D, S> {
     }
 
     #[chanchan_msg]
-    fn dup(&mut self) {
+    async fn dup(&mut self) {
+        sleep(Duration::from_millis(300)).await;
         self.data += self.data.clone();
     }
 }
@@ -36,19 +38,16 @@ impl <D: AddAssign + SubAssign + Clone + Default, S> Counter<D, S> {
 async fn main() {
     let mut counter = Counter::<usize, String>::default();
     let (tx, mut rx) = tokio::sync::mpsc::channel(100);
-    let counter_delegate_async = CounterDelegateAsync {
-        channel: tx.clone(),
-    };
-    let counter_delegate_sync = CounterDelegateSync {
-        channel: tx,
-    };
+    let tx_async = tx.clone();
     let send = tokio::spawn(async move {
+        let counter_delegate_async = CounterDelegateAsync::new(tx_async);
         counter_delegate_async.add(799).await.unwrap();
         counter_delegate_async.add2(325, 328).await.unwrap();
         counter_delegate_async.dup().await.unwrap();
     });
-    let send_s = thread::spawn(move || {
-        send.block_on().unwrap();
+    let send_s = thread::spawn(|| {
+        send.block_on().unwrap(); // Avoid race condition
+        let counter_delegate_sync = CounterDelegateSync::new(tx);
         counter_delegate_sync.dup().unwrap();
     });
     while let Some(message) = rx.recv().await {

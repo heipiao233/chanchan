@@ -83,21 +83,26 @@ pub mod channels;
 /// ```text
 /// #[chanchan_delegate] // The default one. No `#[chanchan_delegate]` also means a default one. Won't work without the feature `std`.
 /// #[chanchan_delegate(MyCoolNameForDelegate)]
+/// #[chanchan_delegate(MyCoolNameForDelegate, visibility = pub(crate))] // Declare the visibility of the delegate, default `pub`.
 /// #[chanchan_delegate(MyCoolNameForAsyncDelegate, async_callee = true)] // Won't work cuz the default mpsc and oneshot implementation is not async.
 /// #[chanchan_delegate(MyCoolNameForAsyncDelegate, mpsc = some_crate::mpsc::Sender)] // Implement the two traits for `mpsc` in [chanchan::channels] for this.
 /// #[chanchan_delegate(MyCoolNameForAsyncDelegate, mpsc = some_async_crate::mpsc::Sender, async_callee = true)]
+/// #[chanchan_delegate(MyCoolNameForAsyncDelegate, mpsc = some_async_crate::mpsc::Sender)] // Also ok, but may use blocking send/recv.
 /// ```
 /// 
 /// ### Generates
 /// If your `impl` is for the type `Something`:
-/// - struct `SomethingDelegate` (default name)
+/// - struct `SomethingDelegate` (default name), with specified visibility.
 /// - Functions in `SomethingDelegate` are delegate functions, they will send a `SomethingMessage` to the mpsc,
 ///   and pull the return value (even if it is ())
+/// - A `new` function in `SomethingDelegate`, accepting the mpsc sender.
 /// 
 /// ## chanchan_msg
 /// Add `#[chanchan_msg]` on some functions. No arguments.
 /// 
 /// The function must have self receiver for the first param.
+/// 
+/// The generated delegate function will be `pub`.
 /// 
 /// # Errors
 /// If you provide mpsc/oneshot implementation that doesn't the needed traits in [chanchan::channels] there will be compile error.

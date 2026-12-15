@@ -4,7 +4,7 @@ use proc_macro_crate::{FoundCrate, crate_name};
 use proc_macro2::Span;
 use quote::{ToTokens, format_ident, quote};
 use syn::{
-    Error, FnArg, Generics, Ident, ImplItem, ImplItemFn, LitBool, Path, ReturnType, Token, Type, TypeGenerics, meta::ParseNestedMeta, parse_macro_input, parse_quote, visit::Visit,
+    Error, FnArg, Generics, Ident, ImplItem, ImplItemFn, LitBool, Path, ReturnType, Token, Type, TypeGenerics, Visibility, meta::ParseNestedMeta, parse_macro_input, parse_quote, visit::Visit,
 };
 use synbounds::BoundGenerics;
 
@@ -13,6 +13,7 @@ struct ChanchanDelegate {
     mpsc_ty: Path,
     delegate_funcs: Vec<proc_macro2::TokenStream>,
     async_callee: bool,
+    vis: Visibility,
     #[cfg(not(feature = "std_enabled"))]
     using_default_mpsc: bool
 }
@@ -40,14 +41,21 @@ impl ChanchanDelegate {
         let (bound_impl_generics, bound_ty_generics, bound_where_clause) =
             bound_generics.split_for_impl();
         let delegate_funcs = &self.delegate_funcs;
+        let vis = &self.vis;
         quote! {
             #[derive(Clone)]
-            struct #delegate_name #bound_generics {
+            #vis struct #delegate_name #bound_generics {
                 channel: #sender_type <#enum_name #bound_ty_generics>
             }
 
             impl #bound_impl_generics #delegate_name #bound_ty_generics #bound_where_clause {
                 #(#delegate_funcs)*
+
+                pub fn new(channel: #sender_type <#enum_name #bound_ty_generics>) -> Self {
+                    Self {
+                        channel
+                    }
+                }
             }
         }
     }
@@ -106,6 +114,10 @@ impl ChanchanDelegate {
             meta.input.parse::<Token![=]>()?;
             self.async_callee = meta.input.parse::<LitBool>()?.value;
             return Ok(());
+        } else if meta.path.is_ident("visibility") {
+            meta.input.parse::<Token![=]>()?;
+            self.vis = meta.input.parse()?;
+            return Ok(());
         } else if let Ok(ident) = meta.path.require_ident() {
             self.name = ident.clone();
             return Ok(());
@@ -119,6 +131,7 @@ impl ChanchanDelegate {
             mpsc_ty: parse_quote!(::std::sync::mpsc::Sender),
             delegate_funcs: vec![],
             async_callee: false,
+            vis: parse_quote!(pub),
             #[cfg(not(feature = "std_enabled"))]
             using_default_mpsc: true
         }
