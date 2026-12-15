@@ -7,6 +7,7 @@ description = "No more hell of messages for inter-thread method invocation. And 
 keywords = ["actor", "channel", "message", "thread", "macro"]
 repository = "https://github.com/heipiao233/chanchan"
 documentation = "https://docs.rs/chanchan"
+readme = "../README.md"
 
 [dependencies]
 calloop = { version = "0.14.5", optional = true }
