@@ -139,7 +139,7 @@ pub mod std {
 
 #[cfg(feature = "oneshot")]
 mod oneshot {
-    use crate::channels::{OneshotReceiver, AsyncSafe, OneshotSender};
+    use crate::channels::{AsyncSafe, OneshotReceiver, OneshotSender};
 
     #[cfg(feature = "std")]
     use crate::channels::SyncOneshotReceiver;
@@ -183,8 +183,7 @@ mod tokio {
     use tokio::sync::{mpsc, oneshot};
 
     use crate::channels::{
-        AsyncMpscSender, OneshotReceiver, AsyncSafe, MpscSender, SyncOneshotReceiver,
-        OneshotSender,
+        AsyncMpscSender, AsyncSafe, MpscSender, OneshotReceiver, OneshotSender, SyncOneshotReceiver,
     };
 
     impl<V> MpscSender<V> for mpsc::Sender<V> {
