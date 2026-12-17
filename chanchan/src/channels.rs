@@ -33,7 +33,7 @@ pub trait AsyncMpscSender<V>: MpscSender<V> {
     fn send_async(&self, value: V) -> impl Future<Output = Result<(), Self::ErrorAsync>>;
 }
 
-impl <T: MpscSender<V> + AsyncSafe, V> AsyncMpscSender<V> for T {
+impl<T: MpscSender<V> + AsyncSafe, V> AsyncMpscSender<V> for T {
     type ErrorAsync = T::Error;
     async fn send_async(&self, value: V) -> Result<(), Self::ErrorAsync> {
         self.send_sync(value)
@@ -68,7 +68,7 @@ pub trait AsyncOneshotSender<V>: OneshotSender<V, Receiver = Self::ReceiverAsync
     fn send_async(self, value: V) -> impl Future<Output = Result<(), Self::ErrorAsync>>;
 }
 
-impl <T: OneshotSender<V> + AsyncSafe, V> AsyncOneshotSender<V> for T
+impl<T: OneshotSender<V> + AsyncSafe, V> AsyncOneshotSender<V> for T
 where
     T::Receiver: AsyncOneshotReceiver<V>,
 {
@@ -107,7 +107,7 @@ pub trait AsyncOneshotReceiver<V>: OneshotReceiver<V> {
     fn recv_async(self) -> impl Future<Output = Result<V, Self::ErrorAsync>>;
 }
 
-impl <T: OneshotReceiver<V> + AsyncSafe, V> AsyncOneshotReceiver<V> for T {
+impl<T: OneshotReceiver<V> + AsyncSafe, V> AsyncOneshotReceiver<V> for T {
     type ErrorAsync = T::Error;
     async fn recv_async(self) -> Result<V, Self::ErrorAsync> {
         self.recv_sync()
@@ -120,7 +120,7 @@ pub mod std {
 
     use crate::channels::{AsyncSafe, MpscSender};
 
-    impl <V> MpscSender<V> for mpsc::Sender<V> {
+    impl<V> MpscSender<V> for mpsc::Sender<V> {
         type Error = mpsc::SendError<V>;
 
         fn send_sync(&self, value: V) -> Result<(), Self::Error> {
@@ -129,9 +129,9 @@ pub mod std {
     }
 
     // std's mpsc sender will never block the caller. (See [`std::sync`] for precise guarantees on blocking.)
-    impl <V> AsyncSafe for mpsc::Sender<V> {}
+    impl<V> AsyncSafe for mpsc::Sender<V> {}
 
-    impl <V> MpscSender<V> for mpsc::SyncSender<V> {
+    impl<V> MpscSender<V> for mpsc::SyncSender<V> {
         type Error = mpsc::SendError<V>;
 
         /// Send a message
@@ -148,7 +148,7 @@ pub mod std {
 mod oneshot {
     use crate::channels::{AsyncOneshotReceiver, AsyncSafe, OneshotReceiver, OneshotSender};
 
-    impl <V: Clone> OneshotSender<V> for oneshot::Sender<V> {
+    impl<V: Clone> OneshotSender<V> for oneshot::Sender<V> {
         type Error = oneshot::SendError<V>;
         type Receiver = oneshot::Receiver<V>;
 
@@ -161,9 +161,9 @@ mod oneshot {
         }
     }
 
-    impl <V> AsyncSafe for oneshot::Sender<V> {}
+    impl<V> AsyncSafe for oneshot::Sender<V> {}
 
-    impl <V: Clone> OneshotReceiver<V> for oneshot::Receiver<V> {
+    impl<V: Clone> OneshotReceiver<V> for oneshot::Receiver<V> {
         type Error = oneshot::RecvError;
 
         /// Receive a message
@@ -175,7 +175,7 @@ mod oneshot {
         }
     }
 
-    impl <V: Clone> AsyncOneshotReceiver<V> for oneshot::Receiver<V> {
+    impl<V: Clone> AsyncOneshotReceiver<V> for oneshot::Receiver<V> {
         type ErrorAsync = oneshot::RecvError;
 
         async fn recv_async(self) -> Result<V, Self::ErrorAsync> {
@@ -193,7 +193,7 @@ mod tokio {
         OneshotSender,
     };
 
-    impl <V> MpscSender<V> for mpsc::Sender<V> {
+    impl<V> MpscSender<V> for mpsc::Sender<V> {
         type Error = mpsc::error::SendError<V>;
 
         /// Send a message, blocking the current thread if the channel is full.
@@ -205,23 +205,23 @@ mod tokio {
         }
     }
 
-    impl <V> AsyncMpscSender<V> for mpsc::Sender<V> {
+    impl<V> AsyncMpscSender<V> for mpsc::Sender<V> {
         type ErrorAsync = mpsc::error::SendError<V>;
         async fn send_async(&self, value: V) -> Result<(), Self::Error> {
             self.send(value).await
         }
     }
 
-    impl <V> MpscSender<V> for mpsc::UnboundedSender<V> {
+    impl<V> MpscSender<V> for mpsc::UnboundedSender<V> {
         type Error = mpsc::error::SendError<V>;
         fn send_sync(&self, value: V) -> Result<(), Self::Error> {
             self.send(value)
         }
     }
 
-    impl <V> AsyncSafe for mpsc::UnboundedSender<V> {}
+    impl<V> AsyncSafe for mpsc::UnboundedSender<V> {}
 
-    impl <V> OneshotSender<V> for oneshot::Sender<V> {
+    impl<V> OneshotSender<V> for oneshot::Sender<V> {
         type Error = V;
         type Receiver = oneshot::Receiver<V>;
 
@@ -234,9 +234,9 @@ mod tokio {
         }
     }
 
-    impl <V> AsyncSafe for oneshot::Sender<V> {}
+    impl<V> AsyncSafe for oneshot::Sender<V> {}
 
-    impl <V> OneshotReceiver<V> for oneshot::Receiver<V> {
+    impl<V> OneshotReceiver<V> for oneshot::Receiver<V> {
         type Error = oneshot::error::RecvError;
 
         /// Receive a value, blocking the current thread until it is available.
@@ -248,7 +248,7 @@ mod tokio {
         }
     }
 
-    impl <V> AsyncOneshotReceiver<V> for oneshot::Receiver<V> {
+    impl<V> AsyncOneshotReceiver<V> for oneshot::Receiver<V> {
         type ErrorAsync = oneshot::error::RecvError;
 
         async fn recv_async(self) -> Result<V, Self::ErrorAsync> {
@@ -265,16 +265,16 @@ mod calloop {
 
     use crate::channels::{AsyncSafe, MpscSender};
 
-    impl <V> MpscSender<V> for channel::Sender<V> {
+    impl<V> MpscSender<V> for channel::Sender<V> {
         type Error = mpsc::SendError<V>;
         fn send_sync(&self, value: V) -> Result<(), Self::Error> {
             self.send(value)
         }
     }
 
-    impl <V> AsyncSafe for channel::Sender<V> {}
+    impl<V> AsyncSafe for channel::Sender<V> {}
 
-    impl <V> MpscSender<V> for channel::SyncSender<V> {
+    impl<V> MpscSender<V> for channel::SyncSender<V> {
         type Error = mpsc::SendError<V>;
 
         /// Send a message

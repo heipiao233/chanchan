@@ -1,4 +1,7 @@
-use core::{error::Error, fmt::{Debug, Display}};
+use core::{
+    error::Error,
+    fmt::{Debug, Display},
+};
 
 /// Errors for functions in a `chanchan_delegate`
 #[derive(Debug)]
@@ -12,7 +15,7 @@ pub enum ChanchanDelegateError<S, R> {
     RecvError(R),
 }
 
-impl <S: Display, R: Display> Display for ChanchanDelegateError<S, R> {
+impl<S: Display, R: Display> Display for ChanchanDelegateError<S, R> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::SendError(send) => write!(
@@ -27,11 +30,11 @@ impl <S: Display, R: Display> Display for ChanchanDelegateError<S, R> {
     }
 }
 
-impl <S: Error + 'static, R: Error + 'static> Error for ChanchanDelegateError<S, R> {
+impl<S: Error + 'static, R: Error + 'static> Error for ChanchanDelegateError<S, R> {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::SendError(send) => Some(send),
-            Self::RecvError(recv) => Some(recv)
+            Self::RecvError(recv) => Some(recv),
         }
     }
 }
@@ -42,7 +45,7 @@ impl <S: Error + 'static, R: Error + 'static> Error for ChanchanDelegateError<S,
 pub enum ChanchanProcessError {
     /// The receiver has been dropped when sending the return value to the oneshot.
     /// The method is executed.
-    ReplyDropped
+    ReplyDropped,
 }
 
 impl Display for ChanchanProcessError {

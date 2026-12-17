@@ -306,7 +306,7 @@ fn chanchan_impl(
             },
             _ => false
         }) {
-            return Err(Error::new_spanned(&input, "reference arguments is unsupported in `chanchan_msg`."));
+            return Err(Error::new_spanned(input, "reference arguments is unsupported in `chanchan_msg`."));
         }
 
         let func_name = &func.sig.ident;
