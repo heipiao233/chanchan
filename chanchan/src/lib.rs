@@ -1,7 +1,7 @@
 //! A crate for simplifying cross-thread calls.
 //!
 //! Traditionally you need to write all the matches, messages, sends and recvs in mpsc and oneshot to simulate function calling.
-//! But with this crate, all of that are replaced by a proc macro, [chanchan](chanchan_macro::chanchan).
+//! But with this crate, all of that are replaced by a proc macro, [chanchan].
 //!
 //! It supports to generate the Message enum, the `process_message` function, and delegates (as many as you want).
 //! Just put `#[chanchan]` on a `impl` block, then put `#[chanchan_msg]` on functions you want to expose.
@@ -55,28 +55,29 @@ pub mod error;
 /// ```
 ///
 /// ### Arguments
-/// - `oneshot_sender`: A type that implements the two traits for `oneshot` in [chanchan::channels]. Default is `Arc<OnceLock>`.
+/// - `oneshot_sender`: A type that implements the traits for `oneshot` in [crate::channels]. Default is [oneshot::Sender], if the `oneshot` feature enabled.
 ///   The type must accept exactly one generic type param in the form of `Type<V>`. If it can't, please use a type alias.
 /// - `async_oneshot_sender`: Use async for sending the return value. If your oneshot implementation blocks for sending, this is a must. If not so, disable this is recommended.
-/// - `message_visibility`: The visibility of the message enum.
+/// - `message_visibility`: The visibility of the message enum. Default is `pub`.
 ///
 /// ### Examples
 /// ```text
 /// #[chanchan] // This won't work without the feature `oneshot`.
-/// #[chanchan(oneshot_sender=some_crate::oneshot::Sender)] // Implement the four traits for `oneshot` in [chanchan::channels] for this.
+/// #[chanchan(oneshot_sender=some_crate::oneshot::Sender)] // Implement the four traits for `oneshot` in [crate::channels] for this.
+/// #[chanchan(message_visibility=pub(crate))]
 /// ```
 ///
 /// ### Generates
 /// - public function `chanchan_process_message` in the impl block
-/// - enum `SomethingMessage`, each varient stands for each `chanchan_msg`.
+/// - enum `SomethingMessage`, each variant stands for each `chanchan_msg`. Visibility can be defined by `message_visibility`
 ///
 /// # chanchan_delegate
 /// Must be added under `#[chanchan]`
 ///
 /// ### Arguments
 /// - Name of the delegate. Default is `SomethingDelegate`.
-/// - `async_callee`: The delegate functions will be called under async context. Enabling this means use async mpsc for messages, so ensure your mpsc is async compatible.
-/// - `mpsc`: A type that implements the traits for `mpsc` in [chanchan::channels]. Default is [std::sync::mpsc::Sender].
+/// - `async_callee`: The delegate functions will be called under async context. Enabling this means use async mpsc sender for messages.
+/// - `mpsc`: A type that implements the traits for `mpsc` in [crate::channels]. Default is [std::sync::mpsc::Sender].
 /// - `visibility`: The visibility of this delegate struct.
 ///
 /// ### Examples
@@ -84,8 +85,8 @@ pub mod error;
 /// #[chanchan_delegate] // The default one. No `#[chanchan_delegate]` also means a default one. Won't work without the feature `std`.
 /// #[chanchan_delegate(MyCoolNameForDelegate)]
 /// #[chanchan_delegate(MyCoolNameForDelegate, visibility = pub(crate))] // Declare the visibility of the delegate, default `pub`.
-/// #[chanchan_delegate(MyCoolNameForAsyncDelegate, async_callee = true)] // Won't work cuz the default mpsc and oneshot implementation is not async.
-/// #[chanchan_delegate(MyCoolNameForAsyncDelegate, mpsc = some_crate::mpsc::Sender)] // Implement the two traits for `mpsc` in [chanchan::channels] for this.
+/// #[chanchan_delegate(MyCoolNameForAsyncDelegate, async_callee = true)]
+/// #[chanchan_delegate(MyCoolNameForAsyncDelegate, mpsc = some_crate::mpsc::Sender)] // Implement the two traits for `mpsc` in [crate::channels] for this.
 /// #[chanchan_delegate(MyCoolNameForAsyncDelegate, mpsc = some_async_crate::mpsc::Sender, async_callee = true)]
 /// #[chanchan_delegate(MyCoolNameForAsyncDelegate, mpsc = some_async_crate::mpsc::Sender)] // Also ok, but may use blocking send/recv.
 /// ```
@@ -105,7 +106,8 @@ pub mod error;
 /// The generated delegate function will be `pub`.
 ///
 /// # Errors
-/// If you provide mpsc/oneshot implementation that doesn't the needed traits in [chanchan::channels] there will be compile error.
+/// If you provide mpsc/oneshot implementation that doesn't the needed traits in [crate::channels] there will be compile error.
 pub use chanchan_macro::chanchan;
 
+#[cfg(feature = "oneshot")]
 pub use oneshot;

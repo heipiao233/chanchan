@@ -6,7 +6,7 @@
 
 `chanchan` 让你可以像调用普通方法一样，从其他线程调用某个对象上的方法。你无需为每个操作手写消息枚举、`match` 分支、通道发送和 `oneshot` 回复，只需给固有 `impl` 块加上属性，然后调用生成的委托。
 
-它**不是** actor 框架，但可用于实现一个 actor 模型。`chanchan` 不提供运行时，不运行消息循环。通道的选择、对象的所有权、如何从 `mpsc` 通道读取消息。这提供了更高的自由度，例如与 `calloop` 这样的事件循环同时使用。
+它**不是** actor 框架，但可用于实现一个 actor 模型。`chanchan` 不提供运行时，不运行消息循环。通道的选择、对象的所有权、如何从 `mpsc` 通道读取消息完全由你。这提供了更高的自由度，例如与 `calloop` 这样的事件循环同时使用。
 
 ## 特性
 
@@ -55,7 +55,7 @@ fn main() {
     });
 
     for message in rx {
-        counter.chanchan_process_message(message);
+        let _ = counter.chanchan_process_message(message);
     }
     worker.join().unwrap();
 
@@ -88,7 +88,7 @@ delegate.add(2)  ── CounterMessage::Add ──▶ mpsc ──▶ rx 循环
 1. 委托为返回值创建一个 `oneshot` 通道，并通过 `mpsc` 通道发送一条消息，消息中包含 oneshot 发送端和调用参数。
 2. 持有对象的线程接收消息并调用 `chanchan_process_message`。
 3. 生成的 `match` 在 `self` 上调用真正的方法，并通过 `oneshot` 通道把返回值发回。
-4. 委托收到结果并返回 `Result<ReturnType, MpscError>`。持有对象的线程一次只处理一条消息。
+4. 委托收到结果并返回 `Result<ReturnType, ChanchanDelegateError>`。持有对象的线程一次只处理一条消息。
 
 ## 示例
 
@@ -114,8 +114,6 @@ cargo test --all-features
 
 - 仅支持固有 `impl` 块；不支持为 trait 实现生成委托。
 - 每个 `#[chanchan_msg]` 方法的第一个参数必须是接收者。
-- 默认的 oneshot 发送端是 `Arc<OnceLock<V>>`，因此返回类型必须实现 `Clone`。
 - 委托调用会阻塞（或等待）直到消息被处理。通道发送错误会作为 `Err` 返回。
-- 如果无法把结果通过 `oneshot` 发给调用方，`chanchan_process_message` 会 panic。通常这是我们的 bug，请向我们报告。
 - 消息接收由用户手动进行。
 - 禁止在同一个类型上的两个 `impl` 上同时使用 chanchan，但我们无法检测。

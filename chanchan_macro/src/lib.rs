@@ -4,7 +4,8 @@ use proc_macro_crate::{FoundCrate, crate_name};
 use proc_macro2::Span;
 use quote::{ToTokens, format_ident, quote};
 use syn::{
-    Error, FnArg, Generics, Ident, ImplItem, ImplItemFn, LitBool, Path, ReturnType, Token, Type, TypeGenerics, Visibility, meta::ParseNestedMeta, parse_macro_input, parse_quote, visit::Visit,
+    Error, FnArg, Generics, Ident, ImplItem, ImplItemFn, LitBool, Path, ReturnType, Token, Type,
+    TypeGenerics, Visibility, meta::ParseNestedMeta, parse_macro_input, parse_quote, visit::Visit,
 };
 use synbounds::BoundGenerics;
 
@@ -93,15 +94,15 @@ impl ChanchanDelegate {
                 <#oneshot_type as #crate_path::channels::AsyncOneshotSender::<#return_type>>
             };
             let oneshot_receiver_type = quote! {
-                <#oneshot_sender_type::ReceiverAsync as #crate_path::channels::AsyncOneshotReceiver::<#return_type>>
+                <#oneshot_sender_type::ReceiverAsync as #crate_path::channels::OneshotReceiver::<#return_type>>
             };
             self.delegate_funcs.push(quote! {
-                pub async fn #func_name(&self, #( #delegate_args ),*) -> ::core::result::Result<#return_type, #crate_path::error::ChanchanDelegateError<#mpsc_sender_type::ErrorAsync, #oneshot_receiver_type::ErrorAsync>> {
+                pub async fn #func_name(&self, #( #delegate_args ),*) -> ::core::result::Result<#return_type, #crate_path::error::ChanchanDelegateError<#mpsc_sender_type::ErrorAsync, #oneshot_receiver_type::Error>> {
                     let (tx, rx) = <#oneshot_type as #crate_path::channels::OneshotSender::<#return_type>>::create();
                     #mpsc_sender_type::send_async(&self.channel, #enum_name::#msg_name(tx, #( #send_args ),*)).await
                         .map_err(|e| #crate_path::error::ChanchanDelegateError::SendError(e))?;
-                    Ok(#oneshot_receiver_type::recv_async(rx).await
-                        .map_err(|e| #crate_path::error::ChanchanDelegateError::RecvError(e))?)
+                    #oneshot_receiver_type::recv_async(rx).await
+                        .map_err(|e| #crate_path::error::ChanchanDelegateError::RecvError(e))
                 }
             });
         } else {
@@ -112,15 +113,15 @@ impl ChanchanDelegate {
                 <#oneshot_type as #crate_path::channels::OneshotSender::<#return_type>>
             };
             let oneshot_receiver_type = quote! {
-                <#oneshot_sender_type::Receiver as #crate_path::channels::OneshotReceiver::<#return_type>>
+                <#oneshot_sender_type::Receiver as #crate_path::channels::SyncOneshotReceiver::<#return_type>>
             };
             self.delegate_funcs.push(quote! {
-                pub fn #func_name (&self, #( #delegate_args ),*) -> ::core::result::Result<#return_type, #crate_path::error::ChanchanDelegateError<#mpsc_sender_type::Error, #oneshot_receiver_type::Error>> {
+                pub fn #func_name (&self, #( #delegate_args ),*) -> ::core::result::Result<#return_type, #crate_path::error::ChanchanDelegateError<#mpsc_sender_type::Error, #oneshot_receiver_type::ErrorSync>> {
                     let (tx, rx) = #oneshot_sender_type::create();
                     #mpsc_sender_type::send_sync(&self.channel, #enum_name::#msg_name(tx, #( #send_args ),*))
                         .map_err(|e| #crate_path::error::ChanchanDelegateError::SendError(e))?;
-                    Ok(#oneshot_receiver_type::recv_sync(rx)
-                        .map_err(|e| #crate_path::error::ChanchanDelegateError::RecvError(e))?)
+                    #oneshot_receiver_type::recv_sync(rx)
+                        .map_err(|e| #crate_path::error::ChanchanDelegateError::RecvError(e))
                 }
             });
         }
@@ -206,13 +207,17 @@ fn chanchan_impl(
         ));
     };
     if let Some(trait_) = input.trait_ {
-        return Err(Error::new_spanned(trait_.0, "chanchan doesn't support trait impl"));
+        return Err(Error::new_spanned(
+            trait_.0,
+            "chanchan doesn't support trait impl",
+        ));
     }
 
     if let Some(attr) = input
         .attrs
         .iter()
-        .find(|attr| attr.meta.path().is_ident("chanchan")) {
+        .find(|attr| attr.meta.path().is_ident("chanchan"))
+    {
         return Err(Error::new_spanned(attr, "two `chanchan`s is not supported"));
     }
     let mut delegate_types: Vec<_> = input
@@ -295,18 +300,24 @@ fn chanchan_impl(
 
     for func in msg_functions {
         func.attrs.retain(|a| !a.path().is_ident("chanchan_msg"));
-        
+
         if !func.sig.generics.params.is_empty() {
-            return Err(Error::new_spanned(&func.sig.generics, "generic is unsupported in `chanchan_msg`."));
+            return Err(Error::new_spanned(
+                &func.sig.generics,
+                "generic is unsupported in `chanchan_msg`.",
+            ));
         }
 
         if let Some(input) = func.sig.inputs.iter().find(|input| match input {
             FnArg::Typed(typed) => {
                 matches!(*typed.ty, Type::Reference(_))
-            },
-            _ => false
+            }
+            _ => false,
         }) {
-            return Err(Error::new_spanned(input, "reference arguments is unsupported in `chanchan_msg`."));
+            return Err(Error::new_spanned(
+                input,
+                "reference arguments is unsupported in `chanchan_msg`.",
+            ));
         }
 
         let func_name = &func.sig.ident;
@@ -450,7 +461,13 @@ pub fn chanchan(attr: TokenStream, item: TokenStream) -> TokenStream {
         ).into_compile_error().into();
     }
 
-    chanchan_impl(crate_path, oneshot_ty_path, async_oneshot_sender, message_vis, input)
-        .unwrap_or_else(|e| e.into_compile_error())
-        .into()
+    chanchan_impl(
+        crate_path,
+        oneshot_ty_path,
+        async_oneshot_sender,
+        message_vis,
+        input,
+    )
+    .unwrap_or_else(|e| e.into_compile_error())
+    .into()
 }

@@ -1,6 +1,6 @@
 //! Abstraction over all the channels we use: mpsc's sender, and oneshot's both side.
 //!
-//! We provide implementation for `std` and `tokio`'s mpsc & oneshot channels, and `calloop`'s mpsc.
+//! We provide implementation for `std`'s mpsc, `oneshot`'s oneshot, and `tokio`'s mpsc and oneshot channels, and `calloop`'s mpsc.
 //! If you want other implementation you can use newtype.
 //!
 //! They are self-documented enough, and they are mainly for internal use.
@@ -64,13 +64,13 @@ pub trait OneshotSender<V>: Sized {
 
 pub trait AsyncOneshotSender<V>: OneshotSender<V, Receiver = Self::ReceiverAsync> {
     type ErrorAsync;
-    type ReceiverAsync: AsyncOneshotReceiver<V>;
+    type ReceiverAsync: OneshotReceiver<V>;
     fn send_async(self, value: V) -> impl Future<Output = Result<(), Self::ErrorAsync>>;
 }
 
 impl<T: OneshotSender<V> + AsyncSafe, V> AsyncOneshotSender<V> for T
 where
-    T::Receiver: AsyncOneshotReceiver<V>,
+    T::Receiver: OneshotReceiver<V>,
 {
     type ErrorAsync = T::Error;
     type ReceiverAsync = Self::Receiver;
@@ -87,8 +87,8 @@ where
 /// the sender is dropped without sending.
 /// If called within an asynchronous execution context and the implementation
 /// is not [`AsyncSafe`], it may panic instead.
-pub trait OneshotReceiver<V> {
-    type Error;
+pub trait SyncOneshotReceiver<V>: OneshotReceiver<V> {
+    type ErrorSync;
 
     /// Receive a value.
     ///
@@ -99,19 +99,12 @@ pub trait OneshotReceiver<V> {
     /// If called within an asynchronous execution context and the implementation
     /// is not [`AsyncSafe`], it may panic instead.
     /// So always use `async_callee` in asynchronous context.
-    fn recv_sync(self) -> Result<V, Self::Error>;
+    fn recv_sync(self) -> Result<V, Self::ErrorSync>;
 }
 
-pub trait AsyncOneshotReceiver<V>: OneshotReceiver<V> {
-    type ErrorAsync;
-    fn recv_async(self) -> impl Future<Output = Result<V, Self::ErrorAsync>>;
-}
-
-impl<T: OneshotReceiver<V> + AsyncSafe, V> AsyncOneshotReceiver<V> for T {
-    type ErrorAsync = T::Error;
-    async fn recv_async(self) -> Result<V, Self::ErrorAsync> {
-        self.recv_sync()
-    }
+pub trait OneshotReceiver<V> {
+    type Error;
+    fn recv_async(self) -> impl Future<Output = Result<V, Self::Error>>;
 }
 
 #[cfg(feature = "std")]
@@ -146,7 +139,10 @@ pub mod std {
 
 #[cfg(feature = "oneshot")]
 mod oneshot {
-    use crate::channels::{AsyncOneshotReceiver, AsyncSafe, OneshotReceiver, OneshotSender};
+    use crate::channels::{OneshotReceiver, AsyncSafe, OneshotSender};
+
+    #[cfg(feature = "std")]
+    use crate::channels::SyncOneshotReceiver;
 
     impl<V> OneshotSender<V> for oneshot::Sender<V> {
         type Error = oneshot::SendError<V>;
@@ -163,22 +159,20 @@ mod oneshot {
 
     impl<V> AsyncSafe for oneshot::Sender<V> {}
 
-    impl<V> OneshotReceiver<V> for oneshot::Receiver<V> {
-        type Error = oneshot::RecvError;
+    #[cfg(feature = "std")]
+    impl<V> SyncOneshotReceiver<V> for oneshot::Receiver<V> {
+        type ErrorSync = oneshot::RecvError;
 
-        /// Receive a message
-        ///
-        /// # Blocking
-        /// Blocks indefinitely if the sender is dropped without sending a value.
-        fn recv_sync(self) -> Result<V, Self::Error> {
+        /// Receive a message, blocking the current thread until it is available.
+        fn recv_sync(self) -> Result<V, Self::ErrorSync> {
             self.recv()
         }
     }
 
-    impl<V> AsyncOneshotReceiver<V> for oneshot::Receiver<V> {
-        type ErrorAsync = oneshot::RecvError;
+    impl<V> OneshotReceiver<V> for oneshot::Receiver<V> {
+        type Error = oneshot::RecvError;
 
-        async fn recv_async(self) -> Result<V, Self::ErrorAsync> {
+        async fn recv_async(self) -> Result<V, Self::Error> {
             self.await
         }
     }
@@ -189,7 +183,7 @@ mod tokio {
     use tokio::sync::{mpsc, oneshot};
 
     use crate::channels::{
-        AsyncMpscSender, AsyncOneshotReceiver, AsyncSafe, MpscSender, OneshotReceiver,
+        AsyncMpscSender, OneshotReceiver, AsyncSafe, MpscSender, SyncOneshotReceiver,
         OneshotSender,
     };
 
@@ -236,22 +230,22 @@ mod tokio {
 
     impl<V> AsyncSafe for oneshot::Sender<V> {}
 
-    impl<V> OneshotReceiver<V> for oneshot::Receiver<V> {
-        type Error = oneshot::error::RecvError;
+    impl<V> SyncOneshotReceiver<V> for oneshot::Receiver<V> {
+        type ErrorSync = oneshot::error::RecvError;
 
         /// Receive a value, blocking the current thread until it is available.
         ///
         /// # Panics
         /// Panics within an asynchronous execution context
-        fn recv_sync(self) -> Result<V, Self::Error> {
+        fn recv_sync(self) -> Result<V, Self::ErrorSync> {
             self.blocking_recv()
         }
     }
 
-    impl<V> AsyncOneshotReceiver<V> for oneshot::Receiver<V> {
-        type ErrorAsync = oneshot::error::RecvError;
+    impl<V> OneshotReceiver<V> for oneshot::Receiver<V> {
+        type Error = oneshot::error::RecvError;
 
-        async fn recv_async(self) -> Result<V, Self::ErrorAsync> {
+        async fn recv_async(self) -> Result<V, Self::Error> {
             self.await
         }
     }

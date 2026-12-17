@@ -3,7 +3,7 @@ use core::{
     fmt::{Debug, Display},
 };
 
-/// Errors for functions in a `chanchan_delegate`
+/// Errors returned by delegate functions.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum ChanchanDelegateError<S, R> {

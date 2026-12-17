@@ -55,7 +55,7 @@ fn main() {
     });
 
     for message in rx {
-        counter.chanchan_process_message(message);
+        let _ = counter.chanchan_process_message(message);
     }
     worker.join().unwrap();
 
@@ -88,7 +88,7 @@ delegate.add(2)  ── CounterMessage::Add ──▶ mpsc ──▶ rx loop
 1. The delegate creates a `oneshot` channel for the return value and sends a message over the `mpsc` channel, containing the oneshot sender and the call arguments.
 2. The thread holding the object receives the message and calls `chanchan_process_message`.
 3. The generated `match` calls the real method on `self` and sends the return value back over the `oneshot` channel.
-4. The delegate receives the result and returns `Result<ReturnType, MpscError>`. The thread holding the object processes one message at a time.
+4. The delegate receives the result and returns `Result<ReturnType, ChanchanDelegateError>`. The thread holding the object processes one message at a time.
 
 ## Examples
 
@@ -114,8 +114,6 @@ cargo test --all-features
 
 - Only inherent `impl` blocks are supported; generating delegates for trait implementations is not supported.
 - The first parameter of every `#[chanchan_msg]` method must be the receiver.
-- The default oneshot sender is `Arc<OnceLock<V>>`, so the return type must implement `Clone`.
 - Delegate calls block (or wait) until the message is processed. Channel send errors are returned as `Err`.
-- If the result cannot be sent back to the caller via the `oneshot`, `chanchan_process_message` will panic. This is usually a bug on our side; please report it to us.
 - Receiving messages is done manually by the user.
 - Using chanchan on two `impl`s of one type is prohibited, but we couldn't detect that.
