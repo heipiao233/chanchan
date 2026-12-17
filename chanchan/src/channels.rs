@@ -148,7 +148,7 @@ pub mod std {
 mod oneshot {
     use crate::channels::{AsyncOneshotReceiver, AsyncSafe, OneshotReceiver, OneshotSender};
 
-    impl<V: Clone> OneshotSender<V> for oneshot::Sender<V> {
+    impl<V> OneshotSender<V> for oneshot::Sender<V> {
         type Error = oneshot::SendError<V>;
         type Receiver = oneshot::Receiver<V>;
 
@@ -163,7 +163,7 @@ mod oneshot {
 
     impl<V> AsyncSafe for oneshot::Sender<V> {}
 
-    impl<V: Clone> OneshotReceiver<V> for oneshot::Receiver<V> {
+    impl<V> OneshotReceiver<V> for oneshot::Receiver<V> {
         type Error = oneshot::RecvError;
 
         /// Receive a message
@@ -175,7 +175,7 @@ mod oneshot {
         }
     }
 
-    impl<V: Clone> AsyncOneshotReceiver<V> for oneshot::Receiver<V> {
+    impl<V> AsyncOneshotReceiver<V> for oneshot::Receiver<V> {
         type ErrorAsync = oneshot::RecvError;
 
         async fn recv_async(self) -> Result<V, Self::ErrorAsync> {
