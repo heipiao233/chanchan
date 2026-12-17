@@ -3,7 +3,7 @@ name = "chanchan_macro"
 version = "0.1.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-description = "No more hell of messages for inter-thread method invocation. And lighter than Actors."
+description = "Macros for chanchan"
 
 [lib]
 proc-macro = true
@@ -18,3 +18,4 @@ synbounds = "0.2.0"
 
 [features]
 std_enabled = []
+oneshot_enabled = []

@@ -1,4 +1,3 @@
-extern crate std;
 use calloop::{EventLoop, LoopSignal, channel::Event};
 use chanchan::chanchan;
 use std::thread;
@@ -33,7 +32,7 @@ fn main() {
     let (tx, rx) = calloop::channel::channel();
     handle
         .insert_source(rx, |event, _, counter: &mut Counter| match event {
-            Event::Msg(msg) => counter.chanchan_process_message(msg),
+            Event::Msg(msg) => counter.chanchan_process_message(msg).unwrap(),
             Event::Closed => {
                 counter.loop_signal.stop();
             }

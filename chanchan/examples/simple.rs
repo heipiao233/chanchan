@@ -1,4 +1,3 @@
-extern crate std;
 use chanchan::chanchan;
 use std::{sync::mpsc, thread};
 
@@ -30,7 +29,7 @@ fn main() {
         println!("{} = 2", counter_delegate.get().unwrap());
     });
     for message in rx {
-        counter.chanchan_process_message(message);
+        counter.chanchan_process_message(message).unwrap();
     }
     send.join().unwrap();
 }

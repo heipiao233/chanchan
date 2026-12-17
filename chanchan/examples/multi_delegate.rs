@@ -53,7 +53,7 @@ async fn main() {
         counter_delegate_sync.dup().unwrap();
     });
     while let Some(message) = rx.recv().await {
-        counter.chanchan_process_message(message).await;
+        counter.chanchan_process_message(message).await.unwrap();
     }
     send_s.join().unwrap();
     println!("{} = {}", ((799 + 325 + 328) * 2) * 2, counter.data);

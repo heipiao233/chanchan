@@ -1,4 +1,3 @@
-extern crate std;
 use chanchan::chanchan;
 use core::{
     marker::PhantomData,
@@ -42,7 +41,7 @@ fn main() {
         counter_delegate.dup().unwrap();
     });
     for message in rx {
-        counter.chanchan_process_message(message).block_on();
+        counter.chanchan_process_message(message).block_on().unwrap();
     }
     send.join().unwrap();
     println!("{} = {}", (799 + 325 + 328) * 2, counter.data);

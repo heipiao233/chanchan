@@ -21,9 +21,8 @@
 
 #![cfg_attr(not(feature = "std"), no_std)]
 
-extern crate self as chanchan;
-
 pub mod channels;
+pub mod error;
 /// Generate the messages, delegates and the message process function.
 ///
 /// This is the main macro of this crate.
@@ -31,7 +30,7 @@ pub mod channels;
 /// # Usage
 ///
 /// ## chanchan
-/// Use it on a `impl` block with no trait implemetation.
+/// Use it on a `impl` block with no trait implementation.
 ///
 /// ### Example
 /// ```no_run
@@ -58,12 +57,12 @@ pub mod channels;
 /// ### Arguments
 /// - `oneshot_sender`: A type that implements the two traits for `oneshot` in [chanchan::channels]. Default is `Arc<OnceLock>`.
 ///   The type must accept exactly one generic type param in the form of `Type<V>`. If it can't, please use a type alias.
-///   For example, see [chanchan::channels::std::StdOneshot]
 /// - `async_oneshot_sender`: Use async for sending the return value. If your oneshot implementation blocks for sending, this is a must. If not so, disable this is recommended.
+/// - `message_visibility`: The visibility of the message enum.
 ///
 /// ### Examples
 /// ```text
-/// #[chanchan] // This won't work without the feature `std`.
+/// #[chanchan] // This won't work without the feature `oneshot`.
 /// #[chanchan(oneshot_sender=some_crate::oneshot::Sender)] // Implement the four traits for `oneshot` in [chanchan::channels] for this.
 /// ```
 ///
@@ -78,6 +77,7 @@ pub mod channels;
 /// - Name of the delegate. Default is `SomethingDelegate`.
 /// - `async_callee`: The delegate functions will be called under async context. Enabling this means use async mpsc for messages, so ensure your mpsc is async compatible.
 /// - `mpsc`: A type that implements the traits for `mpsc` in [chanchan::channels]. Default is [std::sync::mpsc::Sender].
+/// - `visibility`: The visibility of this delegate struct.
 ///
 /// ### Examples
 /// ```text
@@ -107,3 +107,5 @@ pub mod channels;
 /// # Errors
 /// If you provide mpsc/oneshot implementation that doesn't the needed traits in [chanchan::channels] there will be compile error.
 pub use chanchan_macro::chanchan;
+
+pub use oneshot;

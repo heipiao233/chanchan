@@ -92,15 +92,15 @@ delegate.add(2)  ── CounterMessage::Add ──▶ mpsc ──▶ rx 循环
 
 ## 示例
 
-`chanchan` crate 包含三个可运行的示例：
+`chanchan` crate 包含以下可运行的示例：
 
 | 示例 | 演示内容 | 命令 |
 | --- | --- | --- |
 | `simple` | 使用 `std::sync::mpsc` 和默认委托。 | `cargo run -p chanchan --example simple` |
-| `with_generic` | 同 `simple`，但展示泛型支持。 | `cargo run -p chanchan --example simple` |
+| `with_generic` | 同 `simple`，但展示泛型支持。 | `cargo run -p chanchan --example with_generic` |
 | `with_tokio` | 使用 Tokio mpsc/oneshot 通道和异步委托（`async_callee = true`）。 | `cargo run -p chanchan --example with_tokio --features tokio` |
 | `multi_delegate` | 两个异步模式不同、共享同一通道的委托。 | `cargo run -p chanchan --example multi_delegate --features tokio` |
-| `with_calloop` | 使用 calloop mpsc 通道，并用 EventLoop 处理消息。 | `cargo run -p chanchan --example calloop --features calloop` |
+| `with_calloop` | 使用 calloop mpsc 通道，并用 EventLoop 处理消息。 | `cargo run -p chanchan --example with_calloop --features calloop` |
 
 ## 开发
 
@@ -114,8 +114,8 @@ cargo test --all-features
 
 - 仅支持固有 `impl` 块；不支持为 trait 实现生成委托。
 - 每个 `#[chanchan_msg]` 方法的第一个参数必须是接收者。
-- 宏生成的消息枚举仅在所在模块内可见。
 - 默认的 oneshot 发送端是 `Arc<OnceLock<V>>`，因此返回类型必须实现 `Clone`。
 - 委托调用会阻塞（或等待）直到消息被处理。通道发送错误会作为 `Err` 返回。
 - 如果无法把结果通过 `oneshot` 发给调用方，`chanchan_process_message` 会 panic。通常这是我们的 bug，请向我们报告。
 - 消息接收由用户手动进行。
+- 禁止在同一个类型上的两个 `impl` 上同时使用 chanchan，但我们无法检测。

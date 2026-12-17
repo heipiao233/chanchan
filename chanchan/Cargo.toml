@@ -12,6 +12,7 @@ readme = "../README.md"
 [dependencies]
 calloop = { version = "0.14.5", optional = true }
 chanchan_macro = { version = "0.1.1", path = "../chanchan_macro" }
+oneshot = { version = "0.2.1", features = ["async"], optional = true }
 tokio = { version = "1.54.2", optional = true, features = ["sync"] }
 
 [dev-dependencies]
@@ -19,10 +20,11 @@ pollster = "1.0.3"
 tokio = { version = "1.54.2", features = ["sync", "macros", "rt-multi-thread", "time"] }
 
 [features]
-tokio = ["dep:tokio"]
-std = ["chanchan_macro/std_enabled"]
-default = ["std"]
-calloop = ["dep:calloop"]
+default = ["std", "oneshot"]
+std = ["chanchan_macro/std_enabled", "oneshot/std"]
+tokio = ["dep:tokio", "std"]
+calloop = ["dep:calloop", "std"]
+oneshot = ["dep:oneshot", "chanchan_macro/oneshot_enabled"]
 
 [[example]]
 name = "with_tokio"
@@ -33,3 +35,8 @@ required-features = ["tokio"]
 name = "multi_delegate"
 path = "examples/multi_delegate.rs"
 required-features = ["tokio"]
+
+[[example]]
+name = "with_calloop"
+path = "examples/with_calloop.rs"
+required-features = ["calloop"]
