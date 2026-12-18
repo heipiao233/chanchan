@@ -2,6 +2,12 @@
 
 **English** | [简体中文](https://github.com/heipiao233/chanchan/blob/main/README_zh.md)
 
+[![crates.io](https://img.shields.io/crates/v/chanchan.svg)](https://crates.io/crates/chanchan)
+[![docs.rs](https://docs.rs/chanchan/badge.svg)](https://docs.rs/chanchan)
+[![CI](https://github.com/heipiao233/chanchan/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/heipiao233/chanchan/actions/workflows/ci.yaml)
+[![MSRV](https://img.shields.io/crates/msrv/chanchan)](#)
+[![License](https://img.shields.io/crates/l/chanchan.svg)](https://github.com/heipiao233/chanchan/blob/main/LICENSE-MIT)
+
 > **No more hell of messages for inter-thread method invocation. And lighter than actor frameworks.**
 
 `chanchan` lets you call methods on an object from other threads as if they were ordinary method calls. You don't need to hand-write a message enum, `match` branches, channel sends, and `oneshot` replies for every operation—just annotate an inherent `impl` block with an attribute and call the generated delegate.
