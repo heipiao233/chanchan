@@ -1,6 +1,6 @@
 # chanchan
 
-**English** | [简体中文](README_zh.md)
+**English** | [简体中文](https://github.com/heipiao233/chanchan/blob/main/README_zh.md)
 
 > **No more hell of messages for inter-thread method invocation. And lighter than actor frameworks.**
 

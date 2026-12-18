@@ -1,6 +1,6 @@
 # chanchan
 
-[English](README.md) | **简体中文**
+[English](https://github.com/heipiao233/chanchan/blob/main/README.md) | **简体中文**
 
 > **告别跨线程方法调用的消息地狱，比 actor 框架更轻。**
 

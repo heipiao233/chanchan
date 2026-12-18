@@ -6,6 +6,7 @@ license = "MIT OR Apache-2.0"
 description = "Macros for chanchan"
 repository = "https://github.com/heipiao233/chanchan"
 documentation = "https://docs.rs/chanchan"
+rust-version = "1.89"
 
 [lib]
 proc-macro = true
