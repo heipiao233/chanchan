@@ -28,7 +28,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "chanchan"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "calloop",
  "chanchan_macro",
@@ -39,7 +39,7 @@ dependencies = [
 
 [[package]]
 name = "chanchan_macro"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "heck",
  "proc-macro-crate",

@@ -2,6 +2,12 @@
 
 [English](https://github.com/heipiao233/chanchan/blob/main/README.md) | **简体中文**
 
+[![crates.io](https://img.shields.io/crates/v/chanchan.svg)](https://crates.io/crates/chanchan)
+[![docs.rs](https://docs.rs/chanchan/badge.svg)](https://docs.rs/chanchan)
+[![CI](https://github.com/heipiao233/chanchan/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/heipiao233/chanchan/actions/workflows/ci.yaml)
+[![MSRV](https://img.shields.io/crates/msrv/chanchan)](#)
+[![License](https://img.shields.io/crates/l/chanchan.svg)](https://github.com/heipiao233/chanchan/blob/main/LICENSE-MIT)
+
 > **告别跨线程方法调用的消息地狱，比 actor 框架更轻。**
 
 `chanchan` 让你可以像调用普通方法一样，从其他线程调用某个对象上的方法。你无需为每个操作手写消息枚举、`match` 分支、通道发送和 `oneshot` 回复，只需给固有 `impl` 块加上属性，然后调用生成的委托。

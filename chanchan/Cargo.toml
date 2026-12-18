@@ -1,6 +1,6 @@
 [package]
 name = "chanchan"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "No more hell of messages for inter-thread method invocation. And lighter than actor frameworks."
@@ -41,3 +41,13 @@ required-features = ["tokio"]
 name = "with_calloop"
 path = "examples/with_calloop.rs"
 required-features = ["calloop"]
+
+[[example]]
+name = "simple"
+path = "examples/simple.rs"
+required-features = ["std", "oneshot"]
+
+[[example]]
+name = "with_generic"
+path = "examples/with_generic.rs"
+required-features = ["std", "oneshot"]
