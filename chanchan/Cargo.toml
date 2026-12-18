@@ -12,7 +12,7 @@ rust-version = "1.89"
 
 [dependencies]
 calloop = { version = "0.14.5", optional = true }
-chanchan_macro = { version = "0.2.0", path = "../chanchan_macro" }
+chanchan_macro = { version = "0.2.1", path = "../chanchan_macro" }
 oneshot = { version = "0.2.1", features = ["async"], optional = true, default-features = false }
 tokio = { version = "1.54.2", optional = true, features = ["sync"] }
 

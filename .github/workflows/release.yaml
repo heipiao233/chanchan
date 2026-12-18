@@ -43,21 +43,32 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
       
-          if ! cargo info "chanchan_macro@$version" >/dev/null 2>&1; then
+          is_published() {
+            curl -fsSL -A "chanchan-release-workflow (github.com/heipiao233/chanchan)" \
+              "https://crates.io/api/v1/crates/$1/$2" >/dev/null 2>&1
+          }
+      
+          if ! is_published chanchan_macro "$version"; then
             cargo publish -p chanchan_macro --locked
           fi
       
           for i in $(seq 1 30); do
-            if cargo info "chanchan_macro@$version" >/dev/null 2>&1; then
+            if is_published chanchan_macro "$version"; then
               break
             fi
-            echo "waiting for chanchan_macro $version in index..."
             sleep 10
           done
       
-          if ! cargo info "chanchan@$version" >/dev/null 2>&1; then
-            cargo publish -p chanchan --locked
-          fi
+          for i in $(seq 1 10); do
+            if is_published chanchan "$version"; then
+              break
+            fi
+            cargo publish -p chanchan --locked && break
+            echo "chanchan publish not ready yet, retrying..."
+            sleep 20
+          done
+          is_published chanchan_macro "$version"
+          is_published chanchan "$version"
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 
